@@ -39,7 +39,7 @@ def generate_order_pdf(order):
         )
         
         # Titre
-        story.append(Paragraph("BON DE COMMANDE", title_style))
+        story.append(Paragraph("Bon De Commande", title_style))
         story.append(Spacer(1, 20))
         
         # Informations de la commande
@@ -47,8 +47,7 @@ def generate_order_pdf(order):
             ['Numéro de commande:', f"CMD-{order.id:06d}"],
             ['Date:', order.date_commande.strftime('%d/%m/%Y %H:%M')],
             ['Commercial:', f"{order.commercial.prenom} {order.commercial.nom}"],
-            ['Email:', order.commercial.email],
-            ['Statut:', order.statut.replace('_', ' ').title()]
+            ['Montant total:', f"{order.montant_total:.2f} MAD"],
         ]
         
         info_table = Table(info_data, colWidths=[2*inch, 3*inch])
@@ -108,7 +107,7 @@ def generate_order_pdf(order):
         story.append(Spacer(1, 30))
         
         # Pied de page
-        story.append(Paragraph("Merci pour votre commande !", styles['Normal']))
+        story.append(Paragraph("Signature", styles['Normal']))
         
         # Construction du PDF
         doc.build(story)
@@ -1034,4 +1033,146 @@ def export_orders(current_user):
             'success': False,
             'message': f'Erreur lors de l\'export: {str(e)}'
         }), 500
+@orders_bp.route('/<int:order_id>', methods=['DELETE'])
+@token_required
+@admin_required
+def delete_order(current_user, order_id):
+    """Supprimer une commande (Admin uniquement)"""
+    try:
+        order = Order.query.get_or_404(order_id)
+        
+        # Vérification du statut - on peut empêcher la suppression de certaines commandes
+        if order.statut in ['expediee', 'livree']:
+            return jsonify({
+                'success': False,
+                'message': 'Impossible de supprimer une commande expédiée ou livrée'
+            }), 400
+        
+        # Remettre les articles en stock si la commande était validée
+        if order.statut == 'validee':
+            for item in order.items:
+                item.product.update_stock(item.quantite)
+        
+        # Supprimer le fichier PDF associé s'il existe
+        if order.pdf_path:
+            try:
+                pdf_full_path = os.path.join(
+                    os.path.dirname(__file__), 
+                    '..', 
+                    'static', 
+                    'pdfs', 
+                    os.path.basename(order.pdf_path)
+                )
+                if os.path.exists(pdf_full_path):
+                    os.remove(pdf_full_path)
+            except Exception as pdf_error:
+                # Ne pas faire échouer la suppression si le PDF ne peut pas être supprimé
+                print(f"Erreur lors de la suppression du PDF: {pdf_error}")
+        
+        # Sauvegarder les informations de la commande pour le log
+        order_info = {
+            'id': order.id,
+            'commercial_name': f"{order.commercial.prenom} {order.commercial.nom}",
+            'montant_total': float(order.montant_total),
+            'statut': order.statut,
+            'date_commande': order.date_commande.strftime('%d/%m/%Y %H:%M')
+        }
+        
+        # Suppression en cascade (SQLAlchemy supprimera automatiquement les OrderItem)
+        db.session.delete(order)
+        db.session.commit()
+        
+        return jsonify({
+            'success': True,
+            'message': f'Commande CMD-{order_info["id"]:06d} supprimée avec succès',
+            'deleted_order': order_info
+        }), 200
+        
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({
+            'success': False,
+            'message': f'Erreur lors de la suppression de la commande: {str(e)}'
+        }), 500
 
+@orders_bp.route('/bulk-delete', methods=['DELETE'])
+@token_required
+@admin_required
+def bulk_delete_orders(current_user):
+    """Supprimer plusieurs commandes en une fois (Admin uniquement)"""
+    try:
+        data = request.get_json()
+        
+        if not data.get('order_ids'):
+            return jsonify({
+                'success': False,
+                'message': 'order_ids requis'
+            }), 400
+        
+        order_ids = data['order_ids']
+        deleted_count = 0
+        errors = []
+        deleted_orders = []
+        
+        for order_id in order_ids:
+            try:
+                order = Order.query.get(order_id)
+                if not order:
+                    errors.append(f'Commande {order_id} non trouvée')
+                    continue
+                
+                # Vérification du statut
+                if order.statut in ['expediee', 'livree']:
+                    errors.append(f'Commande {order_id}: impossible de supprimer une commande expédiée ou livrée')
+                    continue
+                
+                # Remettre en stock si nécessaire
+                if order.statut == 'validee':
+                    for item in order.items:
+                        item.product.update_stock(item.quantite)
+                
+                # Supprimer le PDF
+                if order.pdf_path:
+                    try:
+                        pdf_full_path = os.path.join(
+                            os.path.dirname(__file__), 
+                            '..', 
+                            'static', 
+                            'pdfs', 
+                            os.path.basename(order.pdf_path)
+                        )
+                        if os.path.exists(pdf_full_path):
+                            os.remove(pdf_full_path)
+                    except Exception:
+                        pass  # Ignorer les erreurs de suppression de PDF
+                
+                # Sauvegarder les infos avant suppression
+                order_info = {
+                    'id': order.id,
+                    'commercial_name': f"{order.commercial.prenom} {order.commercial.nom}",
+                    'montant_total': float(order.montant_total)
+                }
+                deleted_orders.append(order_info)
+                
+                db.session.delete(order)
+                deleted_count += 1
+                
+            except Exception as e:
+                errors.append(f'Erreur pour la commande {order_id}: {str(e)}')
+        
+        db.session.commit()
+        
+        return jsonify({
+            'success': True,
+            'message': f'{deleted_count} commande(s) supprimée(s) avec succès',
+            'deleted_count': deleted_count,
+            'deleted_orders': deleted_orders,
+            'errors': errors
+        }), 200
+        
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({
+            'success': False,
+            'message': f'Erreur lors de la suppression en lot: {str(e)}'
+        }), 500

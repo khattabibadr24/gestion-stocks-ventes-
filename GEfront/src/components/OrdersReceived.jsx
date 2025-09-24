@@ -16,7 +16,8 @@ import {
   TrendingUp,
   BarChart3,
   FileDown,
-  MessageSquare
+  MessageSquare,
+  Trash2
 } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 
@@ -29,6 +30,8 @@ const OrdersReceived = () => {
   const [showOrderDetails, setShowOrderDetails] = useState(false);
   const [showStatusModal, setShowStatusModal] = useState(false);
   const [showStatsModal, setShowStatsModal] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [orderToDelete, setOrderToDelete] = useState(null);
   const [selectedOrders, setSelectedOrders] = useState([]);
   const [bulkStatus, setBulkStatus] = useState('');
   const [stats, setStats] = useState({
@@ -53,9 +56,6 @@ const OrdersReceived = () => {
     { value: 'en_attente', label: 'En attente', color: 'bg-yellow-100 text-yellow-800' },
     { value: 'validee', label: 'Validée', color: 'bg-green-100 text-green-800' },
     { value: 'rejetee', label: 'Rejetée', color: 'bg-red-100 text-red-800' },
-    { value: 'en_preparation', label: 'En préparation', color: 'bg-blue-100 text-blue-800' },
-    { value: 'expediee', label: 'Expédiée', color: 'bg-purple-100 text-purple-800' },
-    { value: 'livree', label: 'Livrée', color: 'bg-gray-100 text-gray-800' }
   ];
 
   const fetchOrders = async (page = 1) => {
@@ -180,6 +180,40 @@ const OrdersReceived = () => {
     } catch (error) {
       console.error('Erreur lors de la mise à jour du statut:', error);
     }
+  };
+
+  const deleteOrder = async (orderId) => {
+    try {
+      const token = localStorage.getItem('token');
+      const response = await fetch(`http://localhost:5000/api/orders/${orderId}`, {
+        method: 'DELETE',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      });
+
+      if (response.ok) {
+        fetchOrders(pagination.page);
+        fetchStats();
+        setShowDeleteModal(false);
+        setOrderToDelete(null);
+        // Afficher un message de succès (vous pouvez ajouter une notification)
+        alert('Commande supprimée avec succès');
+      } else {
+        // Gérer les erreurs
+        const errorData = await response.json();
+        alert(`Erreur lors de la suppression: ${errorData.message || 'Erreur inconnue'}`);
+      }
+    } catch (error) {
+      console.error('Erreur lors de la suppression:', error);
+      alert('Erreur lors de la suppression de la commande');
+    }
+  };
+
+  const showDeleteConfirmation = (order) => {
+    setOrderToDelete(order);
+    setShowDeleteModal(true);
   };
 
   const bulkUpdateStatus = async () => {
@@ -619,6 +653,13 @@ const OrdersReceived = () => {
                         >
                           <Download className="h-4 w-4" />
                         </button>
+                        <button
+                          onClick={() => showDeleteConfirmation(order)}
+                          className="text-red-600 hover:text-red-900 p-1 rounded-md hover:bg-red-50"
+                          title="Supprimer la commande"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -703,6 +744,85 @@ const OrdersReceived = () => {
                   </svg>
                 </button>
               </nav>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal de confirmation de suppression */}
+      {showDeleteModal && orderToDelete && (
+        <div className="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
+          <div className="relative top-20 mx-auto p-5 border w-96 shadow-lg rounded-md bg-white">
+            <div className="mt-3">
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center">
+                  <div className="mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-red-100">
+                    <Trash2 className="h-6 w-6 text-red-600" />
+                  </div>
+                  <h3 className="text-lg font-medium text-gray-900 ml-3">
+                    Supprimer la commande
+                  </h3>
+                </div>
+                <button
+                  onClick={() => setShowDeleteModal(false)}
+                  className="text-gray-400 hover:text-gray-600"
+                >
+                  <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+
+              <div className="space-y-4">
+                <div className="text-center">
+                  <p className="text-sm text-gray-600">
+                    Êtes-vous sûr de vouloir supprimer cette commande ?
+                  </p>
+                  <p className="text-sm font-medium text-gray-900 mt-2">
+                    CMD-{orderToDelete.id.toString().padStart(6, '0')}
+                  </p>
+                  <p className="text-xs text-gray-500">
+                    Commercial: {orderToDelete.commercial_nom}
+                  </p>
+                  <p className="text-xs text-gray-500">
+                    Montant: {orderToDelete.montant_total.toFixed(2)} MAD
+                  </p>
+                </div>
+
+                <div className="bg-red-50 border border-red-200 rounded-md p-3">
+                  <div className="flex">
+                    <div className="flex-shrink-0">
+                      <XCircle className="h-5 w-5 text-red-400" />
+                    </div>
+                    <div className="ml-3">
+                      <h3 className="text-sm font-medium text-red-800">
+                        Attention
+                      </h3>
+                      <div className="mt-2 text-sm text-red-700">
+                        <p>
+                          Cette action est irréversible. Une fois supprimée, la commande ne pourra pas être récupérée.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex justify-end space-x-3 pt-4">
+                  <button
+                    onClick={() => setShowDeleteModal(false)}
+                    className="px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+                  >
+                    Annuler
+                  </button>
+                  <button
+                    onClick={() => deleteOrder(orderToDelete.id)}
+                    className="px-4 py-2 bg-red-600 text-white rounded-md text-sm font-medium hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500"
+                  >
+                    <Trash2 className="h-4 w-4 inline mr-2" />
+                    Supprimer
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
