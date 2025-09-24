@@ -1,0 +1,61 @@
+## 📦 Structure du Projet
+
+```
+gestion-entreprise/
+├── GEback/     # Backend Flask
+│   ├── src/
+│   │   ├── main.py                 # Point d'entrée
+│   │   ├── models/                 # Modèles de données
+│   │   │   ├── user.py
+│   │   │   ├── product.py
+│   │   │   ├── category.py
+│   │   │   └── order.py
+│   │   ├── routes/                 # Routes API
+│   │   │   ├── auth.py
+│   │   │   ├── products.py
+│   │   │   ├── categories.py
+│   │   │   ├── orders.py
+│   │   │   └── users.py
+│   │   └── database/               # Base de données
+│   └── requirements.txt
+├── GEfront/    # Frontend React
+│   ├── src/
+│   │   ├── App.jsx                 # Composant principal
+│   │   ├── contexts/               # Contextes React
+│   │   │   └── AuthContext.jsx
+│   │   └── components/             # Composants UI
+│   │       ├── LoginPage.jsx
+│   │       ├── Dashboard.jsx
+│   │       ├── Sidebar.jsx
+│   │       ├── StockManagement.jsx
+│   │       ├── UserManagement.jsx
+│   │       ├── OrdersReceived.jsx
+│   │       ├── ProductCatalog.jsx
+│   │       ├── PlaceOrder.jsx
+│   │       ├── MyOrders.jsx
+│   │       └── Support.jsx
+│   ├── package.json
+│   └── vite.config.js
+└── README-COMPLET.md
+```
+
+
+
+
+
+### Développement
+```bash
+# Backend
+python src/main.py
+
+# Frontend
+ pnpm run dev --host
+```
+
+### Production
+```bash
+# Build frontend
+cd gestion-entreprise-frontend && pnpm run build
+
+# Serveur de production (exemple avec gunicorn)
+cd gestion-entreprise-backend && gunicorn -w 4 -b 0.0.0.0:5000 src.main:app

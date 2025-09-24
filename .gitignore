@@ -1,0 +1,73 @@
+# --- Global OS / IDE ---
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+*.swp
+*.swo
+.idea/
+.vscode/
+*.code-workspace
+
+# --- Python / Flask (GEback) ---
+# Environnements virtuels
+venv/
+.venv/
+env/
+ENV/
+
+# Caches & artefacts Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+.pytest_cache/
+.mypy_cache/
+.coverage
+coverage.xml
+htmlcov/
+.cache/
+
+# Build / packaging
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# Secrets & config locaux
+GEback/.env
+GEback/.env.*
+GEback/instance/
+GEback/*.sqlite
+GEback/*.db
+GEback/src/database/*.sqlite
+GEback/src/database/*.db
+# (si tu utilises Alembic, ignore les versions si non nécessaires)
+alembic.ini
+migrations/versions/*.pyc
+
+# --- Node / React (GEfront, Vite) ---
+GEfront/node_modules/
+GEfront/dist/
+GEfront/.vite/
+GEfront/.cache/
+GEfront/npm-debug.log*
+GEfront/yarn-debug.log*
+GEfront/yarn-error.log*
+GEfront/pnpm-debug.log*
+
+# Env Vite (garde un .env.example traqué)
+GEfront/.env
+GEfront/.env.*
+!GEfront/.env.example
+
+# --- Logs / exports ---
+logs/
+*.log
+*.out
+
+# --- Contenu temporaire / uploads (si applicable) ---
+uploads/
+temp/
+tmp/
