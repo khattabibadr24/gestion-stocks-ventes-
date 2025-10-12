@@ -1176,3 +1176,159 @@ def bulk_delete_orders(current_user):
             'success': False,
             'message': f'Erreur lors de la suppression en lot: {str(e)}'
         }), 500
+# ========== AJOUTER CES ROUTES À LA FIN DU FICHIER orders.py ==========
+
+# ========== AJOUTER/REMPLACER CES ROUTES DANS orders.py ==========
+
+@orders_bp.route('/<int:order_id>/reopen', methods=['PUT'])
+@token_required
+def reopen_order(current_user, order_id):
+    """Rouvrir une commande pour modification"""
+    try:
+        order = Order.query.get(order_id)
+        
+        if not order:
+            return jsonify({
+                'success': False,
+                'error': 'Commande non trouvée'
+            }), 404
+        
+        # Vérification des permissions
+        if current_user.role == 'commercial' and order.commercial_id != current_user.id:
+            return jsonify({
+                'success': False,
+                'error': 'Vous ne pouvez modifier que vos propres commandes'
+            }), 403
+        
+        # Rouvrir la commande en la remettant en attente
+        order.statut = 'en_attente'
+        db.session.commit()
+        
+        return jsonify({
+            'success': True,
+            'message': 'Commande rouverte pour modification',
+            'order': order.to_dict(include_items=True)
+        }), 200
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+
+@orders_bp.route('/<int:order_id>/complete', methods=['PUT'])
+@token_required
+def update_complete_order(current_user, order_id):
+    """Modifier complètement une commande (produits + prix + statut)"""
+    try:
+        data = request.get_json()
+        order = Order.query.get(order_id)
+        
+        if not order:
+            return jsonify({
+                'success': False,
+                'error': 'Commande non trouvée'
+            }), 404
+        
+        # Vérification des permissions
+        if current_user.role == 'commercial' and order.commercial_id != current_user.id:
+            return jsonify({
+                'success': False,
+                'error': 'Vous ne pouvez modifier que vos propres commandes'
+            }), 403
+        
+        new_items = data.get('items', [])
+        new_status = data.get('statut', 'en_attente')
+        
+        if not new_items:
+            return jsonify({
+                'success': False,
+                'error': 'Aucun produit fourni'
+            }), 400
+        
+        # Si la commande était validée, restaurer le stock des anciens produits
+        old_status = order.statut
+        if old_status == 'validee':
+            for item in order.items:
+                product = Product.query.get(item.product_id)
+                if product:
+                    product.stock_disponible += item.quantite
+        
+        # Supprimer les anciens items
+        OrderItem.query.filter_by(order_id=order_id).delete()
+        
+        # Calculer le nouveau montant et créer les nouveaux items
+        new_total = 0
+        
+        for item_data in new_items:
+            product = Product.query.get(item_data['product_id'])
+            
+            if not product:
+                db.session.rollback()
+                return jsonify({
+                    'success': False,
+                    'error': f'Produit {item_data["product_id"]} non trouvé'
+                }), 404
+            
+            quantite = int(item_data['quantite'])
+            
+            # ← NOUVEAU : Utiliser le prix personnalisé s'il est fourni
+            prix_unitaire = float(item_data.get('prix_unitaire', product.prix_unitaire))
+            
+            # Vérifier que le prix est valide
+            if prix_unitaire <= 0:
+                db.session.rollback()
+                return jsonify({
+                    'success': False,
+                    'error': f'Prix unitaire invalide pour {product.nom}'
+                }), 400
+            
+            # Vérifier le stock disponible si la nouvelle commande sera validée
+            if new_status == 'validee':
+                if product.stock_disponible < quantite:
+                    db.session.rollback()
+                    return jsonify({
+                        'success': False,
+                        'error': f'Stock insuffisant pour {product.nom} (disponible: {product.stock_disponible}, requis: {quantite})'
+                    }), 400
+            
+            # Créer le nouvel item avec le prix personnalisé
+            order_item = OrderItem(
+                order_id=order_id,
+                product_id=product.id,
+                quantite=quantite,
+                prix_unitaire=prix_unitaire  # ← Utiliser le prix personnalisé
+            )
+            order_item.calculate_total()
+            db.session.add(order_item)
+            
+            # Déduire du stock si la nouvelle commande est validée
+            if new_status == 'validee':
+                product.stock_disponible -= quantite
+            
+            new_total += quantite * prix_unitaire
+        
+        # Mettre à jour le montant total et le statut
+        order.montant_total = new_total
+        order.statut = new_status
+        
+        # Régénérer le PDF
+        pdf_path = generate_order_pdf(order)
+        if pdf_path:
+            order.pdf_path = pdf_path
+        
+        db.session.commit()
+        
+        return jsonify({
+            'success': True,
+            'message': 'Commande mise à jour avec succès',
+            'order': order.to_dict(include_items=True)
+        }), 200
+        
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
