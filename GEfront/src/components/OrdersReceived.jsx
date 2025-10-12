@@ -11,7 +11,8 @@ import {
   Filter, 
   RefreshCw, 
   Eye, 
-  Edit3,
+  PackageOpen, // ← Icône pour modifier les produits
+  Edit3,        // ← Icône pour modifier le statut
   Users,
   TrendingUp,
   BarChart3,
@@ -20,6 +21,7 @@ import {
   Trash2
 } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
+import EditOrderModal from './EditOrderModal';
 
 const OrdersReceived = () => {
   const [orders, setOrders] = useState([]);
@@ -34,6 +36,9 @@ const OrdersReceived = () => {
   const [orderToDelete, setOrderToDelete] = useState(null);
   const [selectedOrders, setSelectedOrders] = useState([]);
   const [bulkStatus, setBulkStatus] = useState('');
+  const [editingOrder, setEditingOrder] = useState(null);
+  const [showEditModal, setShowEditModal] = useState(false);
+  
   const [stats, setStats] = useState({
     total_orders: 0,
     pending_orders: 0,
@@ -137,6 +142,11 @@ const OrdersReceived = () => {
     fetchOrders(1);
   }, [selectedStatus, selectedCommercial]);
 
+  const handleEditOrder = (order) => {
+    setEditingOrder(order);
+    setShowEditModal(true);
+  };
+
   const getStatusBadge = (status) => {
     const statusConfig = statusOptions.find(s => s.value === status) || statusOptions[0];
     return (
@@ -198,10 +208,8 @@ const OrdersReceived = () => {
         fetchStats();
         setShowDeleteModal(false);
         setOrderToDelete(null);
-        // Afficher un message de succès (vous pouvez ajouter une notification)
         alert('Commande supprimée avec succès');
       } else {
-        // Gérer les erreurs
         const errorData = await response.json();
         alert(`Erreur lors de la suppression: ${errorData.message || 'Erreur inconnue'}`);
       }
@@ -214,6 +222,11 @@ const OrdersReceived = () => {
   const showDeleteConfirmation = (order) => {
     setOrderToDelete(order);
     setShowDeleteModal(true);
+  };
+
+  const showStatusUpdateModal = (order) => {
+    setSelectedOrder(order);
+    setShowStatusModal(true);
   };
 
   const bulkUpdateStatus = async () => {
@@ -304,11 +317,6 @@ const OrdersReceived = () => {
     setShowOrderDetails(true);
   };
 
-  const showStatusUpdateModal = (order) => {
-    setSelectedOrder(order);
-    setShowStatusModal(true);
-  };
-
   const handleOrderSelection = (orderId) => {
     setSelectedOrders(prev => 
       prev.includes(orderId) 
@@ -329,7 +337,6 @@ const OrdersReceived = () => {
     fetchOrders(newPage);
   };
 
-  // Données pour les graphiques
   const pieData = [
     { name: 'En attente', value: stats.pending_orders, color: '#F59E0B' },
     { name: 'Validées', value: stats.validated_orders, color: '#10B981' },
@@ -639,6 +646,15 @@ const OrdersReceived = () => {
                         >
                           <Eye className="h-4 w-4" />
                         </button>
+                        {/* Bouton Modifier les produits - Icône PackageOpen */}
+                        <button
+                          onClick={() => handleEditOrder(order)}
+                          className="text-purple-600 hover:text-purple-900 p-1 rounded-md hover:bg-purple-50"
+                          title="Modifier les produits"
+                        >
+                          <PackageOpen className="h-4 w-4" />
+                        </button>
+                        {/* Bouton Modifier le statut - Icône Edit3 */}
                         <button
                           onClick={() => showStatusUpdateModal(order)}
                           className="text-orange-600 hover:text-orange-900 p-1 rounded-md hover:bg-orange-50"
@@ -747,6 +763,21 @@ const OrdersReceived = () => {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Modal d'édition de commande */}
+      {showEditModal && editingOrder && (
+        <EditOrderModal
+          order={editingOrder}
+          onClose={() => {
+            setShowEditModal(false);
+            setEditingOrder(null);
+          }}
+          onSuccess={() => {
+            fetchOrders(pagination.page);
+            fetchStats();
+          }}
+        />
       )}
 
       {/* Modal de confirmation de suppression */}
