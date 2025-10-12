@@ -9,6 +9,7 @@ from src.models.user import db
 from src.models.product import Product
 from src.models.order import Order, OrderItem
 from src.models.category import Category
+from src.models.client import Client  # ← NOUVEAU : Import du modèle Client
 
 # Import des blueprints
 from src.routes.auth import auth_bp
@@ -16,6 +17,7 @@ from src.routes.products import products_bp
 from src.routes.orders import orders_bp
 from src.routes.categories import categories_bp
 from src.routes.users import users_bp
+from src.routes.clients import clients_bp  # ← NOUVEAU : Import des routes clients
 
 app = Flask(__name__, static_folder=os.path.join(os.path.dirname(__file__), 'static'))
 app.config['SECRET_KEY'] = 'asdf#FGSgvasgf$5$WGT'
@@ -29,6 +31,7 @@ app.register_blueprint(products_bp, url_prefix='/api/products')
 app.register_blueprint(orders_bp, url_prefix='/api/orders')
 app.register_blueprint(categories_bp, url_prefix='/api/categories')
 app.register_blueprint(users_bp, url_prefix='/api/users')
+app.register_blueprint(clients_bp, url_prefix='/api/clients')  # ← NOUVEAU : Enregistrement du blueprint clients
 
 # Configuration de la base de données
 app.config['SQLALCHEMY_DATABASE_URI'] = f"sqlite:///{os.path.join(os.path.dirname(__file__), 'database', 'app.db')}"
@@ -110,7 +113,128 @@ with app.app_context():
         ahmed.set_password('ahmed123')
         db.session.add(ahmed)
     
-    # Commit des catégories et utilisateurs avant de créer les produits
+    # ========== NOUVEAU : CRÉATION DES CLIENTS DE TEST ==========
+    # Création des clients de test s'ils n'existent pas
+    if not Client.query.filter_by(email='hassan.alami@email.com').first():
+        client1 = Client(
+            nom='Alami',
+            prenom='Hassan',
+            email='hassan.alami@email.com',
+            telephone='0612345678',
+            adresse='12 Rue Mohammed V',
+            ville='Casablanca',
+            code_postal='20000',
+            pays='Maroc',
+            entreprise='AlaMetal SARL',
+            note='Client fidèle depuis 2020'
+        )
+        db.session.add(client1)
+    
+    if not Client.query.filter_by(email='fatima.bennani@email.com').first():
+        client2 = Client(
+            nom='Bennani',
+            prenom='Fatima',
+            email='fatima.bennani@email.com',
+            telephone='0623456789',
+            adresse='45 Avenue Hassan II',
+            ville='Rabat',
+            code_postal='10000',
+            pays='Maroc',
+            entreprise='Bennani Construction',
+            note='Gros volumes de commande'
+        )
+        db.session.add(client2)
+    
+    if not Client.query.filter_by(email='ahmed.idrissi@email.com').first():
+        client3 = Client(
+            nom='El Idrissi',
+            prenom='Ahmed',
+            email='ahmed.idrissi@email.com',
+            telephone='0634567890',
+            adresse='78 Boulevard Zerktouni',
+            ville='Marrakech',
+            code_postal='40000',
+            pays='Maroc',
+            note='Nouveau client - 2024'
+        )
+        db.session.add(client3)
+    
+    if not Client.query.filter_by(email='amina.tazi@email.com').first():
+        client4 = Client(
+            nom='Tazi',
+            prenom='Amina',
+            email='amina.tazi@email.com',
+            telephone='0645678901',
+            adresse='23 Rue de la Liberté',
+            ville='Fès',
+            code_postal='30000',
+            pays='Maroc',
+            entreprise='Tazi Industries',
+            note='Paiement à 30 jours'
+        )
+        db.session.add(client4)
+    
+    if not Client.query.filter_by(email='karim.benjelloun@email.com').first():
+        client5 = Client(
+            nom='Benjelloun',
+            prenom='Karim',
+            email='karim.benjelloun@email.com',
+            telephone='0656789012',
+            adresse='56 Avenue des FAR',
+            ville='Tanger',
+            code_postal='90000',
+            pays='Maroc',
+            entreprise='MedSteel Import',
+            note='Contact export'
+        )
+        db.session.add(client5)
+    
+    if not Client.query.filter_by(email='laila.chakir@email.com').first():
+        client6 = Client(
+            nom='Chakir',
+            prenom='Laila',
+            email='laila.chakir@email.com',
+            telephone='0667890123',
+            adresse='89 Rue Al Amal',
+            ville='Agadir',
+            code_postal='80000',
+            pays='Maroc',
+            entreprise='Chakir Métallurgie',
+            note='Livraison urgente prioritaire'
+        )
+        db.session.add(client6)
+    
+    if not Client.query.filter_by(email='omar.fassi@email.com').first():
+        client7 = Client(
+            nom='Fassi',
+            prenom='Omar',
+            email='omar.fassi@email.com',
+            telephone='0678901234',
+            adresse='34 Avenue Moulay Youssef',
+            ville='Meknès',
+            code_postal='50000',
+            pays='Maroc',
+            note='Client particulier VIP'
+        )
+        db.session.add(client7)
+    
+    if not Client.query.filter_by(email='nadia.sebti@email.com').first():
+        client8 = Client(
+            nom='Sebti',
+            prenom='Nadia',
+            email='nadia.sebti@email.com',
+            telephone='0689012345',
+            adresse='67 Boulevard Ibn Sina',
+            ville='Oujda',
+            code_postal='60000',
+            pays='Maroc',
+            entreprise='Sebti Engineering',
+            note='Projets industriels'
+        )
+        db.session.add(client8)
+    # ========== FIN DE LA SECTION CLIENTS DE TEST ==========
+    
+    # Commit des catégories, utilisateurs et clients avant de créer les produits
     db.session.commit()
     
     # Récupération des catégories pour les associer aux produits

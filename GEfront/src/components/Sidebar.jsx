@@ -1,16 +1,17 @@
 import React from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { Button } from '@/components/ui/button';
-import { 
-  Home, 
-  Package, 
-  FileText, 
-  Users, 
-  LogOut, 
-  ShoppingCart, 
+import {
+  Home,
+  Package,
+  FileText,
+  Users,
+  LogOut,
+  ShoppingCart,
   Receipt,
   Building2,
-  HelpCircle
+  HelpCircle,
+  UserCheck  // ← NOUVEAU : Icône pour les clients
 } from 'lucide-react';
 
 const Sidebar = ({ activeTab, setActiveTab }) => {
@@ -21,6 +22,7 @@ const Sidebar = ({ activeTab, setActiveTab }) => {
     { id: 'stocks', label: 'Gestion des stocks', icon: Package },
     { id: 'orders', label: 'Commandes reçues', icon: FileText },
     { id: 'users', label: 'Gestion des utilisateurs', icon: Users },
+    { id: 'clients', label: 'Gestion des clients', icon: UserCheck },  // ← NOUVEAU
     { id: 'support', label: 'Support', icon: HelpCircle },
   ];
 
@@ -29,6 +31,7 @@ const Sidebar = ({ activeTab, setActiveTab }) => {
     { id: 'catalog', label: 'Consulter le stock', icon: Package },
     { id: 'new-order', label: 'Passer une commande', icon: ShoppingCart },
     { id: 'my-orders', label: 'Mes commandes', icon: Receipt },
+    { id: 'clients', label: 'Mes clients', icon: UserCheck },  // ← NOUVEAU
     { id: 'support', label: 'Support', icon: HelpCircle },
   ];
 
@@ -64,8 +67,8 @@ const Sidebar = ({ activeTab, setActiveTab }) => {
               key={item.id}
               variant={isActive ? "default" : "ghost"}
               className={`w-full justify-start h-12 ${
-                isActive 
-                  ? 'bg-primary text-white shadow-sm' 
+                isActive
+                  ? 'bg-primary text-white shadow-sm'
                   : 'text-gray-700 hover:bg-gray-100'
               }`}
               onClick={() => setActiveTab(item.id)}
@@ -77,9 +80,8 @@ const Sidebar = ({ activeTab, setActiveTab }) => {
         })}
       </nav>
 
-     
       <div className="p-4 border-t border-gray-200">
-         {/*
+        {/*
         <div className="mb-4 p-3 bg-gray-50 rounded-lg">
           <p className="text-sm font-medium text-gray-900">
             {user?.prenom} {user?.nom}
@@ -89,7 +91,7 @@ const Sidebar = ({ activeTab, setActiveTab }) => {
             {user?.role}
           </p>
         </div>
-         */}
+        */}
         <Button
           variant="outline"
           className="w-full justify-start text-gray-700 hover:bg-red-50 hover:text-red-600 hover:border-red-200"
@@ -104,4 +106,3 @@ const Sidebar = ({ activeTab, setActiveTab }) => {
 };
 
 export default Sidebar;
-

@@ -8,6 +8,7 @@ import {
   TrendingUp, 
   AlertTriangle,
   Users,
+  UserCheck,
   DollarSign,
   Clock,
   CheckCircle
@@ -270,11 +271,11 @@ const Dashboard = ({ setActiveTab }) => {
                 </div>
                 <div 
                   className="p-4 border border-gray-200 rounded-lg hover:bg-gray-50 cursor-pointer transition-colors"
-                  onClick={() => setActiveTab('users')}
+                  onClick={() => setActiveTab('clients')}
                 >
-                  <TrendingUp className="h-8 w-8 text-primary mb-2" />
-                  <h3 className="font-medium text-gray-900">Statistiques</h3>
-                  <p className="text-sm text-gray-500">Analyser les performances</p>
+                  <UserCheck className="h-8 w-8 text-primary mb-2" />
+                  <h3 className="font-medium text-gray-900">Gérer les Clients</h3>
+                  <p className="text-sm text-gray-500">Ajouter et consulter les clients</p>
                 </div>
               </>
             ) : (
@@ -297,11 +298,11 @@ const Dashboard = ({ setActiveTab }) => {
                 </div>
                 <div 
                   className="p-4 border border-gray-200 rounded-lg hover:bg-gray-50 cursor-pointer transition-colors"
-                  onClick={() => setActiveTab('my-orders')}
+                  onClick={() => setActiveTab('clients')}
                 >
-                  <FileText className="h-8 w-8 text-primary mb-2" />
-                  <h3 className="font-medium text-gray-900">Mes Commandes</h3>
-                  <p className="text-sm text-gray-500">Consulter l'historique</p>
+                  <UserCheck className="h-8 w-8 text-primary mb-2" />
+                  <h3 className="font-medium text-gray-900">Mes Clients</h3>
+                  <p className="text-sm text-gray-500">Gérer mes clients</p>
                 </div>
               </>
             )}
@@ -313,4 +314,3 @@ const Dashboard = ({ setActiveTab }) => {
 };
 
 export default Dashboard;
-

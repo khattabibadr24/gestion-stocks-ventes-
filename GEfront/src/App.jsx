@@ -11,6 +11,7 @@ import MyOrders from './components/MyOrders';
 import PlaceOrder from './components/PlaceOrder';
 import OrdersReceived from './components/OrdersReceived';
 import Support from './components/Support';
+import ClientManagement from './components/ClientManagement';  // ← NOUVEAU : Import du composant clients
 import { Loader2 } from 'lucide-react';
 import './App.css';
 
@@ -68,6 +69,8 @@ const AppContent = () => {
             <MyOrders />
           </div>
         );
+      case 'clients':  // ← NOUVEAU : Case pour les clients
+        return <ClientManagement />;
       case 'support':
         return (
           <div className="p-6">
