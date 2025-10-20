@@ -5,11 +5,13 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
 from flask import Flask, send_from_directory
 from flask_cors import CORS
+from datetime import datetime, timedelta, timezone
 from src.models.user import db
 from src.models.product import Product
 from src.models.order import Order, OrderItem
 from src.models.category import Category
-from src.models.client import Client  # ← NOUVEAU : Import du modèle Client
+from src.models.client import Client
+from src.models.invoice import Invoice  # ← NOUVEAU : Import du modèle Invoice
 
 # Import des blueprints
 from src.routes.auth import auth_bp
@@ -17,7 +19,8 @@ from src.routes.products import products_bp
 from src.routes.orders import orders_bp
 from src.routes.categories import categories_bp
 from src.routes.users import users_bp
-from src.routes.clients import clients_bp  # ← NOUVEAU : Import des routes clients
+from src.routes.clients import clients_bp
+from src.routes.invoices import invoices_bp  # ← NOUVEAU : Import des routes invoices
 
 app = Flask(__name__, static_folder=os.path.join(os.path.dirname(__file__), 'static'))
 app.config['SECRET_KEY'] = 'asdf#FGSgvasgf$5$WGT'
@@ -31,7 +34,8 @@ app.register_blueprint(products_bp, url_prefix='/api/products')
 app.register_blueprint(orders_bp, url_prefix='/api/orders')
 app.register_blueprint(categories_bp, url_prefix='/api/categories')
 app.register_blueprint(users_bp, url_prefix='/api/users')
-app.register_blueprint(clients_bp, url_prefix='/api/clients')  # ← NOUVEAU : Enregistrement du blueprint clients
+app.register_blueprint(clients_bp, url_prefix='/api/clients')
+app.register_blueprint(invoices_bp)  # ← NOUVEAU : Enregistrement du blueprint invoices (déjà avec /api/invoices)
 
 # Configuration de la base de données
 app.config['SQLALCHEMY_DATABASE_URI'] = f"sqlite:///{os.path.join(os.path.dirname(__file__), 'database', 'app.db')}"
@@ -113,8 +117,7 @@ with app.app_context():
         ahmed.set_password('ahmed123')
         db.session.add(ahmed)
     
-    # ========== NOUVEAU : CRÉATION DES CLIENTS DE TEST ==========
-    # Création des clients de test s'ils n'existent pas
+    # ========== CRÉATION DES CLIENTS DE TEST ==========
     if not Client.query.filter_by(email='hassan.alami@email.com').first():
         client1 = Client(
             nom='Alami',
@@ -232,9 +235,8 @@ with app.app_context():
             note='Projets industriels'
         )
         db.session.add(client8)
-    # ========== FIN DE LA SECTION CLIENTS DE TEST ==========
     
-    # Commit des catégories, utilisateurs et clients avant de créer les produits
+    # Commit des catégories, utilisateurs et clients
     db.session.commit()
     
     # Récupération des catégories pour les associer aux produits
@@ -266,13 +268,12 @@ with app.app_context():
         )
         db.session.add(casquette)
     
-    # Ajout de quelques produits supplémentaires pour les tests
     if not Product.query.filter_by(reference='TS002').first():
         tshirt_noir = Product(
             nom='T-shirt noir',
             reference='TS002',
             designation='T-shirt noir taille M',
-            stock_disponible=2,  # Stock faible pour test
+            stock_disponible=2,
             stock_minimum=10,
             prix_unitaire=160.00,
             category_id=vetements_cat.id if vetements_cat else None
@@ -284,7 +285,7 @@ with app.app_context():
             nom='Casquette rouge',
             reference='CAP02',
             designation='Casquette rouge sport',
-            stock_disponible=0,  # Rupture de stock pour test
+            stock_disponible=0,
             stock_minimum=5,
             prix_unitaire=120.00,
             category_id=accessoires_cat.id if accessoires_cat else None
@@ -292,6 +293,50 @@ with app.app_context():
         db.session.add(casquette_rouge)
     
     db.session.commit()
+    
+    # ========== NOUVEAU : CRÉATION DES FACTURES DE TEST ==========
+    # Créer des factures de test si elles n'existent pas
+    if Invoice.query.count() == 0:
+        orders = Order.query.limit(5).all()
+        clients = Client.query.all()
+        
+        if orders and clients:
+            today = datetime.now()
+            payment_types = ['Espèces', 'Carte bancaire', 'Virement', 'Chèque', 'Crédit']
+            statuses = ['En attente', 'Payée', 'En attente', 'Payée', 'En retard']
+            
+            for idx, order in enumerate(orders):
+                invoice_number = f"INV-{today.year}{today.month:02d}-{idx+1:04d}"
+                payment_type = payment_types[idx % len(payment_types)]
+                status = statuses[idx % len(statuses)]
+                paid_amount = float(order.montant_total) if status == 'Payée' else 0.0
+                due_date = today + timedelta(days=30)
+                
+                # Utiliser un client aléatoire
+                client = clients[idx % len(clients)]
+                
+                invoice = Invoice(
+                    invoice_number=invoice_number,
+                    order_id=order.id,
+                    client_id=client.id,
+                    payment_type=payment_type,
+                    total_amount=float(order.montant_total),
+                    paid_amount=paid_amount,
+                    invoice_date=today,
+                    due_date=due_date,
+                    payment_date=today if status == 'Payée' else None,
+                    status=status,
+                    notes=f'Facture générée automatiquement pour la commande #{order.id} (Commercial: {order.commercial.prenom} {order.commercial.nom})'
+                )
+                db.session.add(invoice)
+            
+            db.session.commit()
+            print(f"✅ {len(orders)} factures de test créées!")
+        else:
+            print("ℹ️  Pas de commandes ou clients disponibles pour créer des factures de test")
+    else:
+        print(f"ℹ️  {Invoice.query.count()} facture(s) déjà existante(s)")
+    # ========== FIN DE LA SECTION FACTURES DE TEST ==========
 
 @app.route('/', defaults={'path': ''})
 @app.route('/<path:path>')

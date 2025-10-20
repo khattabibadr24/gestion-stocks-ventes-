@@ -11,7 +11,8 @@ import MyOrders from './components/MyOrders';
 import PlaceOrder from './components/PlaceOrder';
 import OrdersReceived from './components/OrdersReceived';
 import Support from './components/Support';
-import ClientManagement from './components/ClientManagement';  // ← NOUVEAU : Import du composant clients
+import ClientManagement from './components/ClientManagement';
+import InvoiceManagement from './components/InvoiceManagement'; // ← NOUVEAU : Import de la facturation
 import { Loader2 } from 'lucide-react';
 import './App.css';
 
@@ -51,6 +52,8 @@ const AppContent = () => {
             <OrdersReceived />
           </div>
         );
+      case 'invoices': // ← NOUVEAU : Case pour la facturation
+        return <InvoiceManagement />;
       case 'catalog':
         return (
           <div className="p-6">
@@ -69,7 +72,7 @@ const AppContent = () => {
             <MyOrders />
           </div>
         );
-      case 'clients':  // ← NOUVEAU : Case pour les clients
+      case 'clients':
         return <ClientManagement />;
       case 'support':
         return (

@@ -11,7 +11,8 @@ import {
   Receipt,
   Building2,
   HelpCircle,
-  UserCheck  // ← NOUVEAU : Icône pour les clients
+  UserCheck,
+  CreditCard // ← NOUVEAU : Icône pour la facturation
 } from 'lucide-react';
 
 const Sidebar = ({ activeTab, setActiveTab }) => {
@@ -21,8 +22,9 @@ const Sidebar = ({ activeTab, setActiveTab }) => {
     { id: 'dashboard', label: 'Tableau de bord', icon: Home },
     { id: 'stocks', label: 'Gestion des stocks', icon: Package },
     { id: 'orders', label: 'Commandes reçues', icon: FileText },
+    { id: 'invoices', label: 'Facturation', icon: CreditCard }, // ← NOUVEAU
     { id: 'users', label: 'Gestion des utilisateurs', icon: Users },
-    { id: 'clients', label: 'Gestion des clients', icon: UserCheck },  // ← NOUVEAU
+    { id: 'clients', label: 'Gestion des clients', icon: UserCheck },
     { id: 'support', label: 'Support', icon: HelpCircle },
   ];
 
@@ -31,7 +33,7 @@ const Sidebar = ({ activeTab, setActiveTab }) => {
     { id: 'catalog', label: 'Consulter le stock', icon: Package },
     { id: 'new-order', label: 'Passer une commande', icon: ShoppingCart },
     { id: 'my-orders', label: 'Mes commandes', icon: Receipt },
-    { id: 'clients', label: 'Mes clients', icon: UserCheck },  // ← NOUVEAU
+    { id: 'clients', label: 'Mes clients', icon: UserCheck },
     { id: 'support', label: 'Support', icon: HelpCircle },
   ];
 

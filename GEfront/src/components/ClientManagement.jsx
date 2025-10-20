@@ -2,12 +2,13 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 
 const ClientManagement = () => {
-  const { apiCall } = useAuth();
+  const { apiCall, canModifyClients } = useAuth();
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [editingClient, setEditingClient] = useState(null);
+  const [viewMode, setViewMode] = useState(false);
   const [formData, setFormData] = useState({
     nom: '',
     prenom: '',
@@ -57,13 +58,15 @@ const ClientManagement = () => {
       note: ''
     });
     setEditingClient(null);
+    setViewMode(false);
   };
 
   // Ouvrir le modal
-  const handleOpenModal = (client = null) => {
+  const handleOpenModal = (client = null, viewOnly = false) => {
     if (client) {
       setFormData(client);
       setEditingClient(client);
+      setViewMode(viewOnly);
     } else {
       resetForm();
     }
@@ -88,17 +91,20 @@ const ClientManagement = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     
+    if (!canModifyClients) {
+      alert('Vous n\'avez pas les permissions pour effectuer cette action.');
+      return;
+    }
+    
     try {
       let response;
       if (editingClient) {
-        // Mise à jour
         response = await apiCall(`/clients/${editingClient.id}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(formData)
         });
       } else {
-        // Création
         response = await apiCall('/clients', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -122,6 +128,11 @@ const ClientManagement = () => {
 
   // Supprimer un client
   const handleDelete = async (clientId) => {
+    if (!canModifyClients) {
+      alert('Vous n\'avez pas les permissions pour supprimer des clients.');
+      return;
+    }
+
     if (!confirm('Êtes-vous sûr de vouloir supprimer ce client ?')) return;
     
     try {
@@ -133,7 +144,8 @@ const ClientManagement = () => {
         alert('Client supprimé avec succès!');
         fetchClients();
       } else {
-        alert('Erreur lors de la suppression du client');
+        const data = await response.json();
+        alert(data.error || 'Erreur lors de la suppression du client');
       }
     } catch (error) {
       console.error('Erreur lors de la suppression:', error);
@@ -147,15 +159,20 @@ const ClientManagement = () => {
       <div className="flex justify-between items-center mb-6">
         <div>
           <h1 className="text-3xl font-bold text-gray-800">Gestion des Clients</h1>
-          <p className="text-gray-600 mt-1">Gérez votre base de clients</p>
+          <p className="text-gray-600 mt-1">
+            {canModifyClients ? 'Gérez votre base de clients' : 'Consultez la base de clients'}
+          </p>
         </div>
-        <button
-          onClick={() => handleOpenModal()}
-          className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg flex items-center gap-2 transition"
-        >
-          <span className="text-xl">+</span>
-          Nouveau Client
-        </button>
+        
+        {canModifyClients && (
+          <button
+            onClick={() => handleOpenModal()}
+            className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg flex items-center gap-2 transition"
+          >
+            <span className="text-xl">+</span>
+            Nouveau Client
+          </button>
+        )}
       </div>
 
       {/* Barre de recherche */}
@@ -198,12 +215,14 @@ const ClientManagement = () => {
       ) : clients.length === 0 ? (
         <div className="text-center py-12 bg-gray-50 rounded-lg">
           <p className="text-gray-500 text-lg">Aucun client trouvé</p>
-          <button
-            onClick={() => handleOpenModal()}
-            className="mt-4 text-blue-600 hover:text-blue-700 font-semibold"
-          >
-            Ajouter votre premier client
-          </button>
+          {canModifyClients && (
+            <button
+              onClick={() => handleOpenModal()}
+              className="mt-4 text-blue-600 hover:text-blue-700 font-semibold"
+            >
+              Ajouter votre premier client
+            </button>
+          )}
         </div>
       ) : (
         <div className="bg-white rounded-lg shadow overflow-hidden">
@@ -243,17 +262,31 @@ const ClientManagement = () => {
                     <td className="px-6 py-4">
                       <div className="flex gap-2">
                         <button
-                          onClick={() => handleOpenModal(client)}
-                          className="text-blue-600 hover:text-blue-800 font-semibold"
+                          onClick={() => handleOpenModal(client, true)}
+                          className="text-green-600 hover:text-green-800 font-semibold"
+                          title="Voir les détails"
                         >
-                          ✏️ Modifier
+                          👁️ Voir
                         </button>
-                        <button
-                          onClick={() => handleDelete(client.id)}
-                          className="text-red-600 hover:text-red-800 font-semibold"
-                        >
-                          🗑️ Supprimer
-                        </button>
+
+                        {canModifyClients && (
+                          <>
+                            <button
+                              onClick={() => handleOpenModal(client, false)}
+                              className="text-blue-600 hover:text-blue-800 font-semibold"
+                              title="Modifier le client"
+                            >
+                              ✏️ Modifier
+                            </button>
+                            <button
+                              onClick={() => handleDelete(client.id)}
+                              className="text-red-600 hover:text-red-800 font-semibold"
+                              title="Supprimer le client"
+                            >
+                              🗑️ Supprimer
+                            </button>
+                          </>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -270,12 +303,11 @@ const ClientManagement = () => {
           <div className="bg-white rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
             <div className="p-6">
               <h2 className="text-2xl font-bold mb-6">
-                {editingClient ? 'Modifier le Client' : 'Nouveau Client'}
+                {viewMode ? 'Détails du Client' : editingClient ? 'Modifier le Client' : 'Nouveau Client'}
               </h2>
               
               <form onSubmit={handleSubmit}>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {/* Nom */}
                   <div>
                     <label className="block text-sm font-semibold text-gray-700 mb-2">
                       Nom *
@@ -286,11 +318,11 @@ const ClientManagement = () => {
                       value={formData.nom}
                       onChange={handleInputChange}
                       required
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                      disabled={viewMode}
+                      className={`w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 ${viewMode ? 'bg-gray-100' : ''}`}
                     />
                   </div>
 
-                  {/* Prénom */}
                   <div>
                     <label className="block text-sm font-semibold text-gray-700 mb-2">
                       Prénom *
@@ -301,11 +333,11 @@ const ClientManagement = () => {
                       value={formData.prenom}
                       onChange={handleInputChange}
                       required
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                      disabled={viewMode}
+                      className={`w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 ${viewMode ? 'bg-gray-100' : ''}`}
                     />
                   </div>
 
-                  {/* Email */}
                   <div>
                     <label className="block text-sm font-semibold text-gray-700 mb-2">
                       Email *
@@ -316,11 +348,11 @@ const ClientManagement = () => {
                       value={formData.email}
                       onChange={handleInputChange}
                       required
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                      disabled={viewMode}
+                      className={`w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 ${viewMode ? 'bg-gray-100' : ''}`}
                     />
                   </div>
 
-                  {/* Téléphone */}
                   <div>
                     <label className="block text-sm font-semibold text-gray-700 mb-2">
                       Téléphone
@@ -330,11 +362,11 @@ const ClientManagement = () => {
                       name="telephone"
                       value={formData.telephone}
                       onChange={handleInputChange}
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                      disabled={viewMode}
+                      className={`w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 ${viewMode ? 'bg-gray-100' : ''}`}
                     />
                   </div>
 
-                  {/* Entreprise */}
                   <div className="md:col-span-2">
                     <label className="block text-sm font-semibold text-gray-700 mb-2">
                       Entreprise
@@ -344,11 +376,11 @@ const ClientManagement = () => {
                       name="entreprise"
                       value={formData.entreprise}
                       onChange={handleInputChange}
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                      disabled={viewMode}
+                      className={`w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 ${viewMode ? 'bg-gray-100' : ''}`}
                     />
                   </div>
 
-                  {/* Adresse */}
                   <div className="md:col-span-2">
                     <label className="block text-sm font-semibold text-gray-700 mb-2">
                       Adresse
@@ -358,11 +390,11 @@ const ClientManagement = () => {
                       name="adresse"
                       value={formData.adresse}
                       onChange={handleInputChange}
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                      disabled={viewMode}
+                      className={`w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 ${viewMode ? 'bg-gray-100' : ''}`}
                     />
                   </div>
 
-                  {/* Ville */}
                   <div>
                     <label className="block text-sm font-semibold text-gray-700 mb-2">
                       Ville
@@ -372,11 +404,11 @@ const ClientManagement = () => {
                       name="ville"
                       value={formData.ville}
                       onChange={handleInputChange}
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                      disabled={viewMode}
+                      className={`w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 ${viewMode ? 'bg-gray-100' : ''}`}
                     />
                   </div>
 
-                  {/* Code Postal */}
                   <div>
                     <label className="block text-sm font-semibold text-gray-700 mb-2">
                       Code Postal
@@ -386,11 +418,11 @@ const ClientManagement = () => {
                       name="code_postal"
                       value={formData.code_postal}
                       onChange={handleInputChange}
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                      disabled={viewMode}
+                      className={`w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 ${viewMode ? 'bg-gray-100' : ''}`}
                     />
                   </div>
 
-                  {/* Pays */}
                   <div className="md:col-span-2">
                     <label className="block text-sm font-semibold text-gray-700 mb-2">
                       Pays
@@ -400,11 +432,11 @@ const ClientManagement = () => {
                       name="pays"
                       value={formData.pays}
                       onChange={handleInputChange}
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                      disabled={viewMode}
+                      className={`w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 ${viewMode ? 'bg-gray-100' : ''}`}
                     />
                   </div>
 
-                  {/* Note */}
                   <div className="md:col-span-2">
                     <label className="block text-sm font-semibold text-gray-700 mb-2">
                       Note
@@ -414,26 +446,29 @@ const ClientManagement = () => {
                       value={formData.note}
                       onChange={handleInputChange}
                       rows="3"
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                      disabled={viewMode}
+                      className={`w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 ${viewMode ? 'bg-gray-100' : ''}`}
                     />
                   </div>
                 </div>
 
-                {/* Boutons */}
                 <div className="flex justify-end gap-3 mt-6">
                   <button
                     type="button"
                     onClick={handleCloseModal}
                     className="px-6 py-2 border border-gray-300 rounded-lg hover:bg-gray-50"
                   >
-                    Annuler
+                    {viewMode ? 'Fermer' : 'Annuler'}
                   </button>
-                  <button
-                    type="submit"
-                    className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
-                  >
-                    {editingClient ? 'Mettre à jour' : 'Ajouter'}
-                  </button>
+                  
+                  {!viewMode && (
+                    <button
+                      type="submit"
+                      className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+                    >
+                      {editingClient ? 'Mettre à jour' : 'Ajouter'}
+                    </button>
+                  )}
                 </div>
               </form>
             </div>

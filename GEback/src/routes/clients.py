@@ -1,12 +1,18 @@
 from flask import Blueprint, request, jsonify
-from src.models.user import db
+from src.models.user import db, User
 from src.models.client import Client
+from src.routes.auth import token_required
 
 clients_bp = Blueprint('clients', __name__)
 
-@clients_bp.route('', methods=['GET'])  # ← CHANGÉ : '/' vers ''
-def get_clients():
-    """Récupérer tous les clients avec recherche optionnelle"""
+def is_admin_or_manager(current_user):
+    """Vérifie si l'utilisateur connecté est admin ou manager"""
+    return current_user.role in ['admin', 'manager']
+
+@clients_bp.route('', methods=['GET'])
+@token_required
+def get_clients(current_user):
+    """Récupérer tous les clients avec recherche optionnelle - Accessible à tous"""
     try:
         search = request.args.get('search', '').strip()
         
@@ -35,8 +41,9 @@ def get_clients():
         }), 500
 
 @clients_bp.route('/<int:client_id>', methods=['GET'])
-def get_client(client_id):
-    """Récupérer un client spécifique"""
+@token_required
+def get_client(current_user, client_id):
+    """Récupérer un client spécifique - Accessible à tous"""
     try:
         client = Client.query.get(client_id)
         
@@ -56,10 +63,18 @@ def get_client(client_id):
             'error': str(e)
         }), 500
 
-@clients_bp.route('', methods=['POST'])  # ← CHANGÉ : '/' vers ''
-def create_client():
-    """Créer un nouveau client"""
+@clients_bp.route('', methods=['POST'])
+@token_required
+def create_client(current_user):
+    """Créer un nouveau client - Réservé aux admin et manager"""
     try:
+        # Vérification des permissions
+        if not is_admin_or_manager(current_user):
+            return jsonify({
+                'success': False,
+                'error': 'Permission refusée. Seuls les administrateurs et managers peuvent créer des clients.'
+            }), 403
+        
         data = request.get_json()
         
         # Validation des champs requis
@@ -109,9 +124,17 @@ def create_client():
         }), 500
 
 @clients_bp.route('/<int:client_id>', methods=['PUT'])
-def update_client(client_id):
-    """Mettre à jour un client"""
+@token_required
+def update_client(current_user, client_id):
+    """Mettre à jour un client - Réservé aux admin et manager"""
     try:
+        # Vérification des permissions
+        if not is_admin_or_manager(current_user):
+            return jsonify({
+                'success': False,
+                'error': 'Permission refusée. Seuls les administrateurs et managers peuvent modifier des clients.'
+            }), 403
+        
         data = request.get_json()
         
         # Validation des champs requis
@@ -170,9 +193,17 @@ def update_client(client_id):
         }), 500
 
 @clients_bp.route('/<int:client_id>', methods=['DELETE'])
-def delete_client(client_id):
-    """Supprimer un client"""
+@token_required
+def delete_client(current_user, client_id):
+    """Supprimer un client - Réservé aux admin et manager"""
     try:
+        # Vérification des permissions
+        if not is_admin_or_manager(current_user):
+            return jsonify({
+                'success': False,
+                'error': 'Permission refusée. Seuls les administrateurs et managers peuvent supprimer des clients.'
+            }), 403
+        
         client = Client.query.get(client_id)
         
         if not client:

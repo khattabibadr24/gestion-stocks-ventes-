@@ -113,12 +113,11 @@ export const AuthProvider = ({ children }) => {
     try {
       const response = await fetch(url, config);
       
-      // Gérer les erreurs 401 de manière plus simple
+      // Gérer les erreurs 401 et 403
       if (response.status === 401) {
         console.log('401 Unauthorized received for endpoint:', endpoint);
         
         // Ne déconnecter automatiquement que sur certaines routes critiques
-        // Pas sur les routes admin qui peuvent échouer pour des raisons de permissions
         const criticalRoutes = ['/auth/verify', '/auth/me'];
         const isCriticalRoute = criticalRoutes.some(route => endpoint.includes(route));
         
@@ -129,6 +128,14 @@ export const AuthProvider = ({ children }) => {
         } else {
           console.log('Non-critical route failed, not logging out automatically');
         }
+      }
+
+      // Gérer les erreurs 403 (permissions insuffisantes)
+      if (response.status === 403) {
+        console.log('403 Forbidden - Permissions insuffisantes pour:', endpoint);
+        // Ne pas déconnecter, juste logger l'erreur
+        const data = await response.json();
+        console.log('Message d\'erreur:', data.error);
       }
 
       return response;
@@ -144,6 +151,20 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  // Helpers de permissions
+  const isAdmin = user?.role === 'admin';
+  const isManager = user?.role === 'manager';
+  const isCommercial = user?.role === 'commercial';
+  
+  // Helper pour savoir si l'utilisateur peut modifier les clients
+  const canModifyClients = isAdmin || isManager;
+  
+  // Helper pour savoir si l'utilisateur peut modifier les produits
+  const canModifyProducts = isAdmin || isManager;
+  
+  // Helper pour savoir si l'utilisateur peut gérer les utilisateurs
+  const canManageUsers = isAdmin;
+
   const value = {
     user,
     token,
@@ -152,8 +173,14 @@ export const AuthProvider = ({ children }) => {
     logout,
     apiCall,
     isAuthenticated: !!user,
-    isAdmin: user?.role === 'admin',
-    isCommercial: user?.role === 'commercial'
+    // Rôles
+    isAdmin,
+    isManager,
+    isCommercial,
+    // Permissions spécifiques
+    canModifyClients,
+    canModifyProducts,
+    canManageUsers
   };
 
   return (
