@@ -70,3 +70,10 @@ cd gestion-entreprise-frontend && pnpm run build
 
 # Serveur de production (exemple avec gunicorn)
 cd gestion-entreprise-backend && gunicorn -w 4 -b 0.0.0.0:5000 src.main:app
+
+
+
+
+
+
+psql -U gestion_user -d gestion_entreprise -h localhost

@@ -1,5 +1,10 @@
 import os
 import sys
+from dotenv import load_dotenv  # ✅ AJOUTÉ
+
+# Charger les variables d'environnement
+load_dotenv()  # ✅ AJOUTÉ
+
 # DON'T CHANGE THIS !!!
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
@@ -23,7 +28,7 @@ from src.routes.clients import clients_bp
 from src.routes.invoices import invoices_bp  # ← NOUVEAU : Import des routes invoices
 
 app = Flask(__name__, static_folder=os.path.join(os.path.dirname(__file__), 'static'))
-app.config['SECRET_KEY'] = 'asdf#FGSgvasgf$5$WGT'
+app.config['SECRET_KEY'] = os.getenv('SECRET_KEY', 'asdf#FGSgvasgf$5$WGT')  # ✅ MODIFIÉ
 
 # Configuration CORS pour permettre les requêtes cross-origin
 CORS(app, origins="*")
@@ -38,7 +43,11 @@ app.register_blueprint(clients_bp, url_prefix='/api/clients')
 app.register_blueprint(invoices_bp)  # ← NOUVEAU : Enregistrement du blueprint invoices (déjà avec /api/invoices)
 
 # Configuration de la base de données
-app.config['SQLALCHEMY_DATABASE_URI'] = f"sqlite:///{os.path.join(os.path.dirname(__file__), 'database', 'app.db')}"
+# ✅ MODIFIÉ : PostgreSQL depuis .env, sinon SQLite par défaut
+app.config['SQLALCHEMY_DATABASE_URI'] = os.getenv(
+    'DATABASE_URL', 
+    f"sqlite:///{os.path.join(os.path.dirname(__file__), 'database', 'app.db')}"
+)
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 db.init_app(app)
 
