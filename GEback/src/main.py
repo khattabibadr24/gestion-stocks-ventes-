@@ -17,7 +17,7 @@ from src.models.order import Order, OrderItem
 from src.models.category import Category
 from src.models.client import Client
 from src.models.invoice import Invoice  # ← NOUVEAU : Import du modèle Invoice
-
+from src.models.notification import Notification  # ✅ Import du modèle
 # Import des blueprints
 from src.routes.auth import auth_bp
 from src.routes.products import products_bp
@@ -26,6 +26,7 @@ from src.routes.categories import categories_bp
 from src.routes.users import users_bp
 from src.routes.clients import clients_bp
 from src.routes.invoices import invoices_bp  # ← NOUVEAU : Import des routes invoices
+from src.routes.notifications import notifications_bp  # ✅ Import des routes
 
 app = Flask(__name__, static_folder=os.path.join(os.path.dirname(__file__), 'static'))
 app.config['SECRET_KEY'] = os.getenv('SECRET_KEY', 'asdf#FGSgvasgf$5$WGT')  # ✅ MODIFIÉ
@@ -41,6 +42,7 @@ app.register_blueprint(categories_bp, url_prefix='/api/categories')
 app.register_blueprint(users_bp, url_prefix='/api/users')
 app.register_blueprint(clients_bp, url_prefix='/api/clients')
 app.register_blueprint(invoices_bp)  # ← NOUVEAU : Enregistrement du blueprint invoices (déjà avec /api/invoices)
+app.register_blueprint(notifications_bp, url_prefix='/api/notifications')  # ✅ Enregistrement
 
 # Configuration de la base de données
 # ✅ MODIFIÉ : PostgreSQL depuis .env, sinon SQLite par défaut

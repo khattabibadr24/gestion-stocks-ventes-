@@ -5,6 +5,8 @@ from src.models.order import Order, OrderItem
 from src.routes.auth import token_required, admin_required
 from datetime import datetime
 import os
+from src.routes.notifications import create_notification
+from src.models.user import User
 from reportlab.lib.pagesizes import letter, A4
 from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
@@ -289,7 +291,53 @@ def create_order(current_user):
             order.pdf_path = pdf_path
         
         db.session.commit()
+                # 🔔 NOUVEAU : Créer une notification pour tous les admins
+  # 🔔 NOTIFICATIONS : Avec logs détaillés
+        print("=" * 60)
+        print(f"✅ Commande #{order.id} créée avec succès")
+        print(f"💰 Montant : {order.montant_total:.2f} MAD")
+        print(f"👤 Commercial : {current_user.email} ({current_user.prenom} {current_user.nom})")
+        print("-" * 60)
         
+        try:
+            # Récupérer tous les admins
+            admins = User.query.filter_by(role='admin').all()
+            print(f"📧 Recherche d'admins...")
+            print(f"   → {len(admins)} admin(s) trouvé(s)")
+            
+            if len(admins) == 0:
+                print("⚠️  ATTENTION : Aucun admin trouvé dans la base !")
+                print("   Vérifiez que des utilisateurs avec role='admin' existent")
+            
+            # Créer une notification pour chaque admin
+            for admin in admins:
+                print(f"   → Notification pour : {admin.email} (ID: {admin.id})")
+                
+                try:
+                    notification = create_notification(
+                        user_id=admin.id,
+                        titre='Nouvelle commande reçue',
+                        message=f'{current_user.prenom} {current_user.nom} a passé une commande de {order.montant_total:.2f} MAD (Commande #{order.id})',
+                        type='info',
+                        order_id=order.id
+                    )
+                    
+                    if notification:
+                        print(f"      ✅ Notification #{notification.id} créée avec succès")
+                    else:
+                        print(f"      ❌ create_notification a retourné None")
+                        
+                except Exception as notif_error:
+                    print(f"      ❌ Erreur lors de la création : {notif_error}")
+                    import traceback
+                    traceback.print_exc()
+            
+        except Exception as e:
+            print(f"❌ ERREUR GLOBALE notifications : {e}")
+            import traceback
+            traceback.print_exc()
+        
+        print("=" * 60)
         return jsonify({
             'success': True,
             'message': 'Commande créée avec succès',

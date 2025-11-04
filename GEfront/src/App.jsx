@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import LoginPage from './components/LoginPage';
-import Sidebar from './components/Sidebar';
+import Navbar from './components/Navbar'; // ✅ MODIFIÉ : Navbar au lieu de Sidebar
 import Dashboard from './components/Dashboard';
 import StockManagement from './components/StockManagement';
 import StockStatisticsPage from './components/StockStatisticsPage';
@@ -12,7 +12,7 @@ import PlaceOrder from './components/PlaceOrder';
 import OrdersReceived from './components/OrdersReceived';
 import Support from './components/Support';
 import ClientManagement from './components/ClientManagement';
-import InvoiceManagement from './components/InvoiceManagement'; // ← NOUVEAU : Import de la facturation
+import InvoiceManagement from './components/InvoiceManagement';
 import { Loader2 } from 'lucide-react';
 import './App.css';
 
@@ -52,7 +52,7 @@ const AppContent = () => {
             <OrdersReceived />
           </div>
         );
-      case 'invoices': // ← NOUVEAU : Case pour la facturation
+      case 'invoices':
         return <InvoiceManagement />;
       case 'catalog':
         return (
@@ -86,8 +86,12 @@ const AppContent = () => {
   };
 
   return (
-    <div className="flex h-screen bg-gray-50">
-      <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} />
+    // ✅ MODIFIÉ : flex flex-col au lieu de flex h-screen
+    <div className="min-h-screen bg-gray-50 flex flex-col">
+      {/* ✅ MODIFIÉ : Navbar en haut au lieu de Sidebar à gauche */}
+      <Navbar activeTab={activeTab} setActiveTab={setActiveTab} />
+      
+      {/* ✅ MODIFIÉ : Main prend le reste de l'espace */}
       <main className="flex-1 overflow-auto">
         {renderContent()}
       </main>

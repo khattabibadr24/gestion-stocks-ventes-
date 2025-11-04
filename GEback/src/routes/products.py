@@ -3,6 +3,9 @@ from src.models.user import db
 from src.models.product import Product
 from src.routes.auth import token_required, admin_required
 from sqlalchemy import or_
+from werkzeug.utils import secure_filename
+from src.utils.image_converter import save_product_image
+import os
 
 products_bp = Blueprint('products', __name__)
 
@@ -73,9 +76,17 @@ def get_product(current_user, product_id):
 @token_required
 @admin_required
 def create_product(current_user):
-    """Créer un nouveau produit (Admin uniquement)"""
+    """Créer un nouveau produit avec support JSON et FormData"""
     try:
-        data = request.get_json()
+        # ✅ Détecter si c'est JSON ou FormData
+        if request.is_json:
+            # Cas 1: Requête JSON (sans fichier)
+            data = request.get_json()
+            image_file = None
+        else:
+            # Cas 2: Requête FormData (avec fichier possible)
+            data = request.form
+            image_file = request.files.get('image')
         
         # Validation des données requises
         required_fields = ['nom', 'reference', 'stock_disponible', 'prix_unitaire']
@@ -100,8 +111,22 @@ def create_product(current_user):
             designation=data.get('designation', ''),
             stock_disponible=int(data['stock_disponible']),
             prix_unitaire=float(data['prix_unitaire']),
-            image_url=data.get('image_url', '')
+            stock_minimum=int(data.get('stock_minimum', 10)),
+            category_id=int(data['category_id']) if data.get('category_id') else None
         )
+        
+        # 🔥 Gérer l'upload d'image avec conversion WebP (seulement si présent)
+        if image_file and image_file.filename != '':
+            try:
+                # Convertir et sauvegarder en WebP
+                image_path = save_product_image(
+                    image_file, 
+                    filename_prefix=secure_filename(data['reference'])
+                )
+                product.image_url = image_path
+                print(f"✅ Image convertie en WebP: {image_path}")
+            except Exception as e:
+                print(f"⚠️ Erreur image: {e}")
         
         db.session.add(product)
         db.session.commit()
@@ -128,10 +153,19 @@ def create_product(current_user):
 @token_required
 @admin_required
 def update_product(current_user, product_id):
-    """Modifier un produit existant (Admin uniquement)"""
+    """Modifier un produit existant avec support JSON et FormData"""
     try:
         product = Product.query.get_or_404(product_id)
-        data = request.get_json()
+        
+        # ✅ Détecter si c'est JSON ou FormData
+        if request.is_json:
+            # Cas 1: Requête JSON (sans fichier)
+            data = request.get_json()
+            image_file = None
+        else:
+            # Cas 2: Requête FormData (avec fichier possible)
+            data = request.form
+            image_file = request.files.get('image')
         
         # Vérification de l'unicité de la référence (si modifiée)
         if data.get('reference') and data['reference'] != product.reference:
@@ -150,10 +184,33 @@ def update_product(current_user, product_id):
             product.designation = data['designation']
         if 'stock_disponible' in data:
             product.stock_disponible = int(data['stock_disponible'])
+        if 'stock_minimum' in data:
+            product.stock_minimum = int(data['stock_minimum'])
         if 'prix_unitaire' in data:
             product.prix_unitaire = float(data['prix_unitaire'])
-        if 'image_url' in data:
-            product.image_url = data['image_url']
+        if 'category_id' in data:
+            product.category_id = int(data['category_id']) if data['category_id'] else None
+        
+        # 🔥 Gérer la nouvelle image (seulement si FormData)
+        if image_file and image_file.filename != '':
+            try:
+                # Supprimer l'ancienne image si elle existe
+                if product.image_url:
+                    old_image_path = os.path.join('src/static', product.image_url.lstrip('/'))
+                    if os.path.exists(old_image_path):
+                        os.remove(old_image_path)
+                        print(f"🗑️ Ancienne image supprimée: {old_image_path}")
+                
+                # Convertir et sauvegarder la nouvelle image
+                image_path = save_product_image(
+                    image_file,
+                    filename_prefix=secure_filename(product.reference)
+                )
+                product.image_url = image_path
+                print(f"✅ Nouvelle image WebP: {image_path}")
+                
+            except Exception as e:
+                print(f"⚠️ Erreur mise à jour image: {e}")
         
         db.session.commit()
         
@@ -189,6 +246,13 @@ def delete_product(current_user, product_id):
                 'success': False,
                 'message': 'Impossible de supprimer ce produit car il est lié à des commandes'
             }), 400
+        
+        # Supprimer l'image associée
+        if product.image_url:
+            image_path = os.path.join('src/static', product.image_url.lstrip('/'))
+            if os.path.exists(image_path):
+                os.remove(image_path)
+                print(f"🗑️ Image supprimée: {image_path}")
         
         db.session.delete(product)
         db.session.commit()
@@ -493,4 +557,3 @@ def get_available_products(current_user):
             'success': False,
             'message': f'Erreur lors de la récupération des produits disponibles: {str(e)}'
         }), 500
-
