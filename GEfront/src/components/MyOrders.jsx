@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { FileText, Download, Calendar, Package, DollarSign, Clock, CheckCircle, XCircle, Filter, RefreshCw, Eye } from 'lucide-react';
+import { FileText, Download, Calendar, Package, DollarSign, Clock, CheckCircle, XCircle, Filter, RefreshCw, Eye, Edit } from 'lucide-react';
+import EditOrderModal from './EditOrderModal';
 
 const MyOrders = () => {
   const [orders, setOrders] = useState([]);
@@ -7,6 +8,8 @@ const MyOrders = () => {
   const [selectedStatus, setSelectedStatus] = useState('');
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [showOrderDetails, setShowOrderDetails] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [orderToEdit, setOrderToEdit] = useState(null);
   const [stats, setStats] = useState({
     total_orders: 0,
     pending_orders: 0,
@@ -146,6 +149,21 @@ const MyOrders = () => {
   const showOrderDetailsModal = (order) => {
     setSelectedOrder(order);
     setShowOrderDetails(true);
+  };
+
+  const handleEditOrder = (order) => {
+    setOrderToEdit(order);
+    setShowEditModal(true);
+  };
+
+  const handleEditSuccess = () => {
+    fetchOrders(pagination.page);
+    fetchStats();
+  };
+
+  const canEditOrder = (order) => {
+    // Le commercial peut modifier uniquement les commandes en attente
+    return order.statut === 'en_attente';
   };
 
   const handlePageChange = (newPage) => {
@@ -359,6 +377,18 @@ const MyOrders = () => {
                         >
                           <Eye className="h-4 w-4" />
                         </button>
+                        
+                        {/* 🎯 NOUVEAU : Bouton Modifier (seulement pour commandes en attente) */}
+                        {canEditOrder(order) && (
+                          <button
+                            onClick={() => handleEditOrder(order)}
+                            className="text-orange-600 hover:text-orange-900 p-1 rounded-md hover:bg-orange-50"
+                            title="Modifier la commande"
+                          >
+                            <Edit className="h-4 w-4" />
+                          </button>
+                        )}
+                        
                         <button
                           onClick={() => downloadPDF(order.id)}
                           className="text-green-600 hover:text-green-900 p-1 rounded-md hover:bg-green-50"
@@ -526,6 +556,18 @@ const MyOrders = () => {
                   >
                     Fermer
                   </button>
+                  {canEditOrder(selectedOrder) && (
+                    <button
+                      onClick={() => {
+                        setShowOrderDetails(false);
+                        handleEditOrder(selectedOrder);
+                      }}
+                      className="px-4 py-2 bg-orange-600 text-white rounded-md text-sm font-medium hover:bg-orange-700"
+                    >
+                      <Edit className="h-4 w-4 inline mr-2" />
+                      Modifier
+                    </button>
+                  )}
                   <button
                     onClick={() => downloadPDF(selectedOrder.id)}
                     className="px-4 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700"
@@ -539,9 +581,20 @@ const MyOrders = () => {
           </div>
         </div>
       )}
+
+      {/* 🎯 NOUVEAU : Modal de modification de commande */}
+      {showEditModal && orderToEdit && (
+        <EditOrderModal
+          order={orderToEdit}
+          onClose={() => {
+            setShowEditModal(false);
+            setOrderToEdit(null);
+          }}
+          onSuccess={handleEditSuccess}
+        />
+      )}
     </div>
   );
 };
 
 export default MyOrders;
-

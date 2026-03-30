@@ -90,8 +90,8 @@ const Navbar = ({ activeTab, setActiveTab }) => {
 
           {/* Actions à droite */}
           <div className="flex items-center gap-3">
-            {/* Cloche de notifications (uniquement admin) */}
-            {isAdmin && <NotificationBell />}
+            {/* Cloche de notifications (admin ET commercial) */}
+            <NotificationBell setActiveTab={setActiveTab} />
 
             {/* Menu utilisateur (Desktop) */}
             <div className="hidden md:block relative">

@@ -11,6 +11,8 @@ gestion-entreprise/
 │   │   │   ├── product.py
 │   │   │   ├── category.py
 │   │   │   └── order.py
+│   │   │   └── notification.py
+│   │   │   └── invoice.py
 │   │   ├── routes/                 # Routes API
 │   │   │   ├── auth.py
 │   │   │   ├── clients.py
@@ -18,9 +20,12 @@ gestion-entreprise/
 │   │   │   ├── categories.py
 │   │   │   ├── orders.py
 │   │   │   └── users.py
+│   │   │   └── notifications.py
+│   │   │   └── invoices.py
 │   │   └── database/                Base de données
 │   │   │   └── app.db
-│   │   │   └── init_client.py      
+│   │   │   └── init_client.py 
+│   │   │   └── init_invoices.py
 │   └── requirements.txt
 ├── GEfront/    # Frontend React
 │   ├── src/
@@ -30,7 +35,7 @@ gestion-entreprise/
 │   │   └── components/             # Composants UI
 │   │       ├── LoginPage.jsx
 │   │       ├── Dashboard.jsx
-│   │       ├── Sidebar.jsx
+│   │       ├── Navbar.jsx
 │   │       ├── ClientManagement.jsx
 │   │       ├── EditOrderModal.jsx
 │   │       ├── ProductDialog.jsx

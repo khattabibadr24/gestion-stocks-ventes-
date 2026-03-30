@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Bell, X, Check, CheckCheck } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 
-const NotificationBell = () => {
+const NotificationBell = ({ setActiveTab }) => {
   const { apiCall } = useAuth();
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -68,6 +68,32 @@ const NotificationBell = () => {
     }
   };
 
+  // 🎯 Gérer le clic sur une notification
+  const handleNotificationClick = async (notif) => {
+    console.log('🔔 Notification cliquée:', notif);
+    
+    // Marquer comme lue si pas encore lue
+    if (!notif.lue) {
+      await markAsRead(notif.id);
+    }
+    
+    // Fermer le panneau
+    setIsOpen(false);
+    
+    // Rediriger selon le type de notification
+    if (notif.order_id) {
+      console.log('📦 Redirection vers commande:', notif.order_id);
+      
+      // Changer l'onglet actif
+      if (setActiveTab) {
+        // Si admin, aller à "orders", si commercial aller à "my-orders"
+        setActiveTab('orders'); // ou 'my-orders' selon le rôle
+      } else {
+        console.warn('⚠️ setActiveTab non disponible');
+      }
+    }
+  };
+
   // Polling toutes les 30 secondes
   useEffect(() => {
     loadUnreadCount();
@@ -113,7 +139,10 @@ const NotificationBell = () => {
     <div className="relative">
       {/* Bouton cloche */}
       <button
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={() => {
+          console.log('🔔 Clic sur la cloche, isOpen:', isOpen);
+          setIsOpen(!isOpen);
+        }}
         className="relative p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors"
       >
         <Bell className="h-6 w-6" />
@@ -130,7 +159,10 @@ const NotificationBell = () => {
           {/* Overlay */}
           <div
             className="fixed inset-0 z-40"
-            onClick={() => setIsOpen(false)}
+            onClick={() => {
+              console.log('🔔 Clic sur overlay, fermeture');
+              setIsOpen(false);
+            }}
           />
 
           {/* Panneau */}
@@ -143,7 +175,10 @@ const NotificationBell = () => {
               <div className="flex items-center gap-2">
                 {unreadCount > 0 && (
                   <button
-                    onClick={markAllAsRead}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      markAllAsRead();
+                    }}
                     className="text-sm text-blue-600 hover:text-blue-800 flex items-center gap-1"
                   >
                     <CheckCheck className="h-4 w-4" />
@@ -151,7 +186,10 @@ const NotificationBell = () => {
                   </button>
                 )}
                 <button
-                  onClick={() => setIsOpen(false)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setIsOpen(false);
+                  }}
                   className="text-gray-400 hover:text-gray-600"
                 >
                   <X className="h-5 w-5" />
@@ -177,7 +215,10 @@ const NotificationBell = () => {
                     className={`p-4 border-b border-gray-100 hover:bg-gray-50 cursor-pointer transition-colors ${
                       !notif.lue ? 'bg-blue-50' : ''
                     }`}
-                    onClick={() => !notif.lue && markAsRead(notif.id)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleNotificationClick(notif);
+                    }}
                   >
                     <div className="flex items-start gap-3">
                       <span className="text-2xl">
@@ -198,6 +239,15 @@ const NotificationBell = () => {
                         <p className="text-xs text-gray-400 mt-1">
                           {formatDate(notif.created_at)}
                         </p>
+                        
+                        {/* Badge pour indiquer qu'il y a une action */}
+                        {notif.order_id && (
+                          <div className="mt-2">
+                            <span className="inline-flex items-center px-2 py-1 text-xs font-medium text-blue-700 bg-blue-100 rounded">
+                              📦 Commande #{notif.order_id}
+                            </span>
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>

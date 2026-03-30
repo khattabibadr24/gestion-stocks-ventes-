@@ -291,8 +291,8 @@ def create_order(current_user):
             order.pdf_path = pdf_path
         
         db.session.commit()
-                # 🔔 NOUVEAU : Créer une notification pour tous les admins
-  # 🔔 NOTIFICATIONS : Avec logs détaillés
+        
+        # 🔔 NOTIFICATIONS : Admins + Commercial
         print("=" * 60)
         print(f"✅ Commande #{order.id} créée avec succès")
         print(f"💰 Montant : {order.montant_total:.2f} MAD")
@@ -300,18 +300,16 @@ def create_order(current_user):
         print("-" * 60)
         
         try:
-            # Récupérer tous les admins
+            # 1️⃣ Notifier tous les admins
             admins = User.query.filter_by(role='admin').all()
             print(f"📧 Recherche d'admins...")
             print(f"   → {len(admins)} admin(s) trouvé(s)")
             
             if len(admins) == 0:
                 print("⚠️  ATTENTION : Aucun admin trouvé dans la base !")
-                print("   Vérifiez que des utilisateurs avec role='admin' existent")
             
-            # Créer une notification pour chaque admin
             for admin in admins:
-                print(f"   → Notification pour : {admin.email} (ID: {admin.id})")
+                print(f"   → Notification pour admin : {admin.email} (ID: {admin.id})")
                 
                 try:
                     notification = create_notification(
@@ -332,12 +330,36 @@ def create_order(current_user):
                     import traceback
                     traceback.print_exc()
             
+            # 2️⃣ Notifier le commercial (confirmation de sa commande)
+            print(f"\n📧 Notification pour le commercial...")
+            print(f"   → Commercial : {current_user.email} (ID: {current_user.id})")
+            
+            try:
+                commercial_notification = create_notification(
+                    user_id=current_user.id,
+                    titre='Commande confirmée',
+                    message=f'Votre commande #{order.id} de {order.montant_total:.2f} MAD a été enregistrée avec succès et est en attente de validation.',
+                    type='success',
+                    order_id=order.id
+                )
+                
+                if commercial_notification:
+                    print(f"      ✅ Notification #{commercial_notification.id} créée pour le commercial")
+                else:
+                    print(f"      ❌ Échec de création pour le commercial")
+                    
+            except Exception as commercial_notif_error:
+                print(f"      ❌ Erreur notification commercial : {commercial_notif_error}")
+                import traceback
+                traceback.print_exc()
+            
         except Exception as e:
             print(f"❌ ERREUR GLOBALE notifications : {e}")
             import traceback
             traceback.print_exc()
         
         print("=" * 60)
+        
         return jsonify({
             'success': True,
             'message': 'Commande créée avec succès',
@@ -379,7 +401,37 @@ def update_order_status(current_user, order_id):
                 'message': f'Statut invalide. Valeurs autorisées: {", ".join(valid_statuses)}'
             }), 400
         
+        old_status = order.statut
         order.statut = data['statut']
+        
+        # 🔔 Notifier le commercial du changement de statut
+        try:
+            if data['statut'] == 'validee':
+                message = f'Votre commande #{order.id} a été validée ✅'
+                titre = 'Commande validée'
+                notif_type = 'success'
+            elif data['statut'] == 'rejetee':
+                message = f'Votre commande #{order.id} a été rejetée ❌'
+                titre = 'Commande rejetée'
+                notif_type = 'error'
+            else:
+                message = f'Le statut de votre commande #{order.id} a été mis à jour'
+                titre = 'Commande mise à jour'
+                notif_type = 'info'
+            
+            create_notification(
+                user_id=order.commercial_id,
+                titre=titre,
+                message=message,
+                type=notif_type,
+                order_id=order.id
+            )
+            
+            print(f"✅ Notification envoyée au commercial pour changement de statut")
+            
+        except Exception as notif_error:
+            print(f"⚠️ Erreur notification changement statut : {notif_error}")
+        
         db.session.commit()
         
         return jsonify({
@@ -494,8 +546,6 @@ def get_order_stats(current_user):
             'message': f'Erreur lors de la récupération des statistiques: {str(e)}'
         }), 500
 
-
-
 @orders_bp.route('/my', methods=['GET'])
 @token_required
 def get_my_orders(current_user):
@@ -564,7 +614,7 @@ def get_my_orders(current_user):
 @orders_bp.route('/place', methods=['POST'])
 @token_required
 def place_order(current_user):
-    """Permet au commercial de passer une nouvelle commande"""
+    """Permet au commercial de passer une nouvelle commande avec prix personnalisables"""
     try:
         if current_user.role != 'commercial':
             return jsonify({
@@ -624,14 +674,25 @@ def place_order(current_user):
                     'message': f'Stock insuffisant pour {product.nom} (disponible: {product.stock_disponible}, demandé: {quantite})'
                 }), 400
             
+            # ✅ SUPPORT DES PRIX PERSONNALISÉS
+            # Si un prix personnalisé est fourni, on l'utilise, sinon on prend le prix du catalogue
+            prix_unitaire = float(item_data.get('prix_unitaire', product.prix_unitaire))
+            
+            # Validation du prix
+            if prix_unitaire <= 0:
+                return jsonify({
+                    'success': False,
+                    'message': f'Prix unitaire invalide pour {product.nom}'
+                }), 400
+            
             validated_items.append({
                 'product': product,
                 'quantite': quantite,
-                'prix_unitaire': product.prix_unitaire,
-                'total_ligne': quantite * product.prix_unitaire
+                'prix_unitaire': prix_unitaire,  # Prix personnalisé ou prix catalogue
+                'total_ligne': quantite * prix_unitaire
             })
             
-            total_commande += quantite * product.prix_unitaire
+            total_commande += quantite * prix_unitaire
         
         # Création de la commande
         order = Order(
@@ -649,7 +710,7 @@ def place_order(current_user):
                 order_id=order.id,
                 product_id=item_data['product'].id,
                 quantite=item_data['quantite'],
-                prix_unitaire=item_data['prix_unitaire']
+                prix_unitaire=item_data['prix_unitaire']  # ✅ Utilise le prix personnalisé
             )
             order_item.calculate_total()
             
@@ -664,6 +725,43 @@ def place_order(current_user):
             order.pdf_path = pdf_path
         
         db.session.commit()
+        
+        # 🔔 Notifications
+        print("=" * 60)
+        print(f"✅ Commande #{order.id} créée via /place")
+        print(f"💰 Montant : {order.montant_total:.2f} MAD")
+        print(f"👤 Commercial : {current_user.email}")
+        print("-" * 60)
+        
+        try:
+            # Notifier les admins
+            admins = User.query.filter_by(role='admin').all()
+            print(f"📧 Notification de {len(admins)} admin(s)...")
+            
+            for admin in admins:
+                create_notification(
+                    user_id=admin.id,
+                    titre='Nouvelle commande reçue',
+                    message=f'{current_user.prenom} {current_user.nom} a passé une commande de {order.montant_total:.2f} MAD',
+                    type='info',
+                    order_id=order.id
+                )
+            
+            # Notifier le commercial
+            create_notification(
+                user_id=current_user.id,
+                titre='Commande confirmée',
+                message=f'Votre commande #{order.id} de {order.montant_total:.2f} MAD a été enregistrée avec succès.',
+                type='success',
+                order_id=order.id
+            )
+            
+            print("✅ Notifications envoyées")
+            
+        except Exception as notif_error:
+            print(f"⚠️ Erreur notifications : {notif_error}")
+        
+        print("=" * 60)
         
         return jsonify({
             'success': True,
@@ -727,7 +825,6 @@ def get_my_order_stats(current_user):
             'success': False,
             'message': f'Erreur lors de la récupération des statistiques: {str(e)}'
         }), 500
-
 
 @orders_bp.route('/all', methods=['GET'])
 @token_required
@@ -813,7 +910,6 @@ def get_admin_order_stats(current_user):
         pending_revenue = db.session.query(db.func.sum(Order.montant_total)).filter_by(statut='en_attente').scalar() or 0
         
         # Commandes par commercial (top 5)
-        from src.models.user import User
         top_commercials = db.session.query(
             User.nom,
             User.prenom,
@@ -826,7 +922,7 @@ def get_admin_order_stats(current_user):
          .limit(5).all()
         
         # Évolution des commandes sur les 7 derniers jours
-        from datetime import datetime, timedelta
+        from datetime import timedelta
         today = datetime.now().date()
         week_ago = today - timedelta(days=6)
         
@@ -920,6 +1016,31 @@ def update_order_status_admin(current_user, order_id):
         if data.get('commentaire'):
             order.commentaire_admin = data['commentaire']
         
+        # 🔔 Notifier le commercial du changement
+        try:
+            if data['statut'] == 'validee':
+                message = f'Votre commande #{order.id} a été validée ✅'
+                titre = 'Commande validée'
+                notif_type = 'success'
+            elif data['statut'] == 'rejetee':
+                message = f'Votre commande #{order.id} a été rejetée ❌'
+                titre = 'Commande rejetée'
+                notif_type = 'error'
+            else:
+                message = f'Le statut de votre commande #{order.id} a été mis à jour : {data["statut"]}'
+                titre = 'Commande mise à jour'
+                notif_type = 'info'
+            
+            create_notification(
+                user_id=order.commercial_id,
+                titre=titre,
+                message=message,
+                type=notif_type,
+                order_id=order.id
+            )
+        except Exception as notif_error:
+            print(f"⚠️ Erreur notification : {notif_error}")
+        
         db.session.commit()
         
         return jsonify({
@@ -981,6 +1102,18 @@ def bulk_update_order_status(current_user):
                             errors.append(f'Stock insuffisant pour la commande {order_id}')
                             continue
                         item.product.update_stock(-item.quantite)
+                
+                # Notifier le commercial
+                try:
+                    create_notification(
+                        user_id=order.commercial_id,
+                        titre=f'Commande {new_status}',
+                        message=f'Votre commande #{order.id} : {new_status}',
+                        type='info',
+                        order_id=order.id
+                    )
+                except:
+                    pass
                 
                 updated_count += 1
                 
@@ -1081,6 +1214,7 @@ def export_orders(current_user):
             'success': False,
             'message': f'Erreur lors de l\'export: {str(e)}'
         }), 500
+
 @orders_bp.route('/<int:order_id>', methods=['DELETE'])
 @token_required
 @admin_required
@@ -1224,14 +1358,16 @@ def bulk_delete_orders(current_user):
             'success': False,
             'message': f'Erreur lors de la suppression en lot: {str(e)}'
         }), 500
-# ========== AJOUTER CES ROUTES À LA FIN DU FICHIER orders.py ==========
 
-# ========== AJOUTER/REMPLACER CES ROUTES DANS orders.py ==========
+# ============================================================================
+# ✅ ROUTES RESTREINTES : Admin uniquement pour modification/réouverture
+# ============================================================================
 
 @orders_bp.route('/<int:order_id>/reopen', methods=['PUT'])
 @token_required
+@admin_required  # ✅ Seul l'admin peut rouvrir une commande
 def reopen_order(current_user, order_id):
-    """Rouvrir une commande pour modification"""
+    """Rouvrir une commande pour modification (ADMIN UNIQUEMENT)"""
     try:
         order = Order.query.get(order_id)
         
@@ -1241,16 +1377,11 @@ def reopen_order(current_user, order_id):
                 'error': 'Commande non trouvée'
             }), 404
         
-        # Vérification des permissions
-        if current_user.role == 'commercial' and order.commercial_id != current_user.id:
-            return jsonify({
-                'success': False,
-                'error': 'Vous ne pouvez modifier que vos propres commandes'
-            }), 403
-        
         # Rouvrir la commande en la remettant en attente
         order.statut = 'en_attente'
         db.session.commit()
+        
+        print(f"✅ Commande #{order_id} rouverte par admin {current_user.email}")
         
         return jsonify({
             'success': True,
@@ -1264,11 +1395,11 @@ def reopen_order(current_user, order_id):
             'error': str(e)
         }), 500
 
-
 @orders_bp.route('/<int:order_id>/complete', methods=['PUT'])
 @token_required
+@admin_required  # ✅ Seul l'admin peut modifier une commande existante
 def update_complete_order(current_user, order_id):
-    """Modifier complètement une commande (produits + prix + statut)"""
+    """Modifier complètement une commande (ADMIN UNIQUEMENT)"""
     try:
         data = request.get_json()
         order = Order.query.get(order_id)
@@ -1278,13 +1409,6 @@ def update_complete_order(current_user, order_id):
                 'success': False,
                 'error': 'Commande non trouvée'
             }), 404
-        
-        # Vérification des permissions
-        if current_user.role == 'commercial' and order.commercial_id != current_user.id:
-            return jsonify({
-                'success': False,
-                'error': 'Vous ne pouvez modifier que vos propres commandes'
-            }), 403
         
         new_items = data.get('items', [])
         new_status = data.get('statut', 'en_attente')
@@ -1321,7 +1445,7 @@ def update_complete_order(current_user, order_id):
             
             quantite = int(item_data['quantite'])
             
-            # ← NOUVEAU : Utiliser le prix personnalisé s'il est fourni
+            # Utiliser le prix personnalisé s'il est fourni
             prix_unitaire = float(item_data.get('prix_unitaire', product.prix_unitaire))
             
             # Vérifier que le prix est valide
@@ -1346,7 +1470,7 @@ def update_complete_order(current_user, order_id):
                 order_id=order_id,
                 product_id=product.id,
                 quantite=quantite,
-                prix_unitaire=prix_unitaire  # ← Utiliser le prix personnalisé
+                prix_unitaire=prix_unitaire
             )
             order_item.calculate_total()
             db.session.add(order_item)
@@ -1367,6 +1491,8 @@ def update_complete_order(current_user, order_id):
             order.pdf_path = pdf_path
         
         db.session.commit()
+        
+        print(f"✅ Commande #{order_id} modifiée par admin {current_user.email}")
         
         return jsonify({
             'success': True,

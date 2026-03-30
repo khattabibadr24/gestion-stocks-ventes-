@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ShoppingCart, Plus, Minus, Package, Search, CheckCircle, AlertCircle, Trash2, ArrowRight } from 'lucide-react';
+import { ShoppingCart, Plus, Minus, Package, Search, CheckCircle, AlertCircle, Trash2, ArrowRight, Edit2 } from 'lucide-react';
 
 const PlaceOrder = () => {
   const [products, setProducts] = useState([]);
@@ -10,6 +10,7 @@ const PlaceOrder = () => {
   const [orderSuccess, setOrderSuccess] = useState(false);
   const [orderError, setOrderError] = useState('');
   const [step, setStep] = useState(1); // 1: Sélection, 2: Révision, 3: Confirmation
+  const [editingPrice, setEditingPrice] = useState(null); // ID du produit dont on édite le prix
 
   const fetchProducts = async () => {
     try {
@@ -47,7 +48,12 @@ const PlaceOrder = () => {
     if (existingItem) {
       updateQuantity(product.id, existingItem.quantite + 1);
     } else {
-      setCart([...cart, { product, quantite: 1 }]);
+      setCart([...cart, { 
+        product, 
+        quantite: 1,
+        prix_unitaire: product.prix_unitaire, // Prix personnalisé (par défaut = prix catalogue)
+        prix_catalogue: product.prix_unitaire  // Prix catalogue de référence
+      }]);
     }
   };
 
@@ -69,12 +75,25 @@ const PlaceOrder = () => {
     ));
   };
 
+  // 🎯 NOUVEAU : Mettre à jour le prix personnalisé
+  const updatePrice = (productId, newPrice) => {
+    const price = parseFloat(newPrice) || 0;
+    if (price < 0) return;
+
+    setCart(cart.map(item =>
+      item.product.id === productId
+        ? { ...item, prix_unitaire: price }
+        : item
+    ));
+  };
+
   const removeFromCart = (productId) => {
     setCart(cart.filter(item => item.product.id !== productId));
+    setEditingPrice(null);
   };
 
   const getCartTotal = () => {
-    return cart.reduce((total, item) => total + (item.product.prix_unitaire * item.quantite), 0);
+    return cart.reduce((total, item) => total + (item.prix_unitaire * item.quantite), 0);
   };
 
   const getCartItemCount = () => {
@@ -96,6 +115,13 @@ const PlaceOrder = () => {
       return;
     }
 
+    // Vérifier que tous les prix sont valides
+    const invalidPrices = cart.filter(item => item.prix_unitaire <= 0);
+    if (invalidPrices.length > 0) {
+      setOrderError('Tous les prix doivent être supérieurs à 0');
+      return;
+    }
+
     try {
       setSubmitting(true);
       setOrderError('');
@@ -104,7 +130,8 @@ const PlaceOrder = () => {
       const orderData = {
         items: cart.map(item => ({
           product_id: item.product.id,
-          quantite: item.quantite
+          quantite: item.quantite,
+          prix_unitaire: item.prix_unitaire // 🎯 Envoyer le prix personnalisé
         }))
       };
 
@@ -141,6 +168,7 @@ const PlaceOrder = () => {
     setOrderSuccess(false);
     setOrderError('');
     setCart([]);
+    setEditingPrice(null);
   };
 
   if (orderSuccess && step === 3) {
@@ -183,7 +211,7 @@ const PlaceOrder = () => {
           </div>
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Passer une Commande</h1>
-            <p className="text-gray-600">Sélectionnez vos produits et validez votre commande</p>
+            <p className="text-gray-600">Sélectionnez vos produits et ajustez les prix si nécessaire</p>
           </div>
         </div>
 
@@ -349,22 +377,68 @@ const PlaceOrder = () => {
             <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
               <h2 className="text-lg font-medium text-gray-900 mb-4">Révision de votre commande</h2>
               
+              {/* 🎯 Info : Prix modifiables */}
+              <div className="bg-blue-50 border border-blue-200 rounded-md p-3 mb-4">
+                <p className="text-sm text-blue-800">
+                  💡 <strong>Astuce :</strong> Vous pouvez ajuster les prix de vente pour cette commande en cliquant sur l'icône 
+                  <Edit2 className="h-3 w-3 inline mx-1" />
+                </p>
+              </div>
+
               <div className="space-y-4">
                 {cart.map((item) => (
                   <div key={item.product.id} className="flex items-center justify-between py-3 border-b border-gray-200 last:border-b-0">
-                    <div className="flex items-center space-x-4">
-                      <div className="w-12 h-12 bg-gradient-to-br from-blue-50 to-indigo-100 rounded-lg flex items-center justify-center">
+                    <div className="flex items-center space-x-4 flex-1">
+                      <div className="w-12 h-12 bg-gradient-to-br from-blue-50 to-indigo-100 rounded-lg flex items-center justify-center flex-shrink-0">
                         <Package className="h-6 w-6 text-gray-400" />
                       </div>
-                      <div>
+                      <div className="flex-1">
                         <h3 className="text-sm font-medium text-gray-900">{item.product.nom}</h3>
                         <p className="text-xs text-gray-500">Réf: {item.product.reference}</p>
-                        <p className="text-xs text-gray-500">{item.product.prix_unitaire} MAD × {item.quantite}</p>
+                        
+                        {/* 🎯 Prix modifiable */}
+                        <div className="flex items-center gap-2 mt-1">
+                          {editingPrice === item.product.id ? (
+                            <div className="flex items-center gap-2">
+                              <input
+                                type="number"
+                                step="0.01"
+                                min="0"
+                                value={item.prix_unitaire}
+                                onChange={(e) => updatePrice(item.product.id, e.target.value)}
+                                onBlur={() => setEditingPrice(null)}
+                                autoFocus
+                                className="w-20 px-2 py-1 text-xs border border-blue-500 rounded focus:ring-2 focus:ring-blue-500"
+                              />
+                              <span className="text-xs text-gray-500">MAD × {item.quantite}</span>
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs text-gray-700 font-medium">
+                                {item.prix_unitaire.toFixed(2)} MAD × {item.quantite}
+                              </span>
+                              <button
+                                onClick={() => setEditingPrice(item.product.id)}
+                                className="text-blue-600 hover:text-blue-800"
+                                title="Modifier le prix"
+                              >
+                                <Edit2 className="h-3 w-3" />
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                        
+                        {/* Afficher le prix catalogue si différent */}
+                        {item.prix_unitaire !== item.prix_catalogue && (
+                          <p className="text-xs text-orange-600 mt-1">
+                            Prix catalogue: {item.prix_catalogue.toFixed(2)} MAD
+                          </p>
+                        )}
                       </div>
                     </div>
-                    <div className="text-right">
+                    <div className="text-right ml-4">
                       <p className="text-sm font-medium text-gray-900">
-                        {(item.product.prix_unitaire * item.quantite).toFixed(2)} MAD
+                        {(item.prix_unitaire * item.quantite).toFixed(2)} MAD
                       </p>
                     </div>
                   </div>
@@ -419,10 +493,17 @@ const PlaceOrder = () => {
                     <div key={item.product.id} className="flex items-center justify-between text-sm">
                       <div className="flex-1">
                         <p className="font-medium text-gray-900 truncate">{item.product.nom}</p>
-                        <p className="text-gray-500">{item.quantite} × {item.product.prix_unitaire} MAD</p>
+                        <p className="text-gray-500">
+                          {item.quantite} × {item.prix_unitaire.toFixed(2)} MAD
+                        </p>
+                        {item.prix_unitaire !== item.prix_catalogue && (
+                          <p className="text-xs text-orange-600">
+                            Prix ajusté (catalogue: {item.prix_catalogue} MAD)
+                          </p>
+                        )}
                       </div>
                       <p className="font-medium text-gray-900 ml-2">
-                        {(item.product.prix_unitaire * item.quantite).toFixed(2)} MAD
+                        {(item.prix_unitaire * item.quantite).toFixed(2)} MAD
                       </p>
                     </div>
                   ))}
@@ -454,4 +535,3 @@ const PlaceOrder = () => {
 };
 
 export default PlaceOrder;
-
